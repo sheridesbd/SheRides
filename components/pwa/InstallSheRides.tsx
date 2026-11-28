@@ -54,7 +54,7 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
 export function InstallSheRides() {
   const [info, setInfo] = useState<ReturnType<typeof detect> | null>(null);
   const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [waited, setWaited] = useState(false);
+  const [installing, setInstalling] = useState(false);
   const [installed, setInstalled] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -74,11 +74,9 @@ export function InstallSheRides() {
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
-    const timer = window.setTimeout(() => setWaited(true), 2500);
     return () => {
       window.removeEventListener("beforeinstallprompt", onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
-      window.clearTimeout(timer);
     };
   }, []);
 
@@ -87,15 +85,21 @@ export function InstallSheRides() {
       manualRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
+    const browserWindow = window as Window & { __sheridesBIP?: BeforeInstallPromptEvent };
+    if (browserWindow.__sheridesBIP === prompt) delete browserWindow.__sheridesBIP;
+    setPrompt(null);
+    setInstalling(true);
+    setNote(null);
     try {
       await prompt.prompt();
       const choice = await prompt.userChoice;
       if (choice.outcome === "accepted") setInstalled(true);
-      else setNote("Install বাতিল হয়েছে। আবার চাপলে আবার জিজ্ঞেস করবে।");
+      else setNote("Install বাতিল হয়েছে। চাইলে ব্রাউজারের মেনু থেকে আবার চেষ্টা করুন।");
     } catch {
       setNote("ফোন install-এর বক্স খুলতে পারেনি। নিচের ধাপগুলো দেখে menu থেকে install করুন।");
+    } finally {
+      setInstalling(false);
     }
-    setPrompt(null);
   }
 
   async function share() {
@@ -138,8 +142,8 @@ export function InstallSheRides() {
         </div>
 
         <h1 className="install-title">SheRides ফোনে install করুন</h1>
-        <p className="install-sub">Install SheRides on any phone — Samsung, Xiaomi, Vivo, Oppo, Realme, Walton, iPhone. Play Store লাগবে না, জায়গাও প্রায় লাগে না।</p>
-        <p className="install-note"><b>Install করার পর</b> SheRides app খুলে একবার Sign up করুন। এরপর আর কখনো sign in লাগবে না।</p>
+        <p className="install-sub">SheRides হোম স্ক্রিনে যোগ করুন। আপনার ফোন অনুযায়ী নিচের ধাপ দেখুন।</p>
+        <p className="install-note"><b>Install করার পর</b> আগের অ্যাকাউন্ট থাকলে সেখানেই লগইন করুন। নতুন অ্যাকাউন্ট খোলার প্রয়োজন নেই।</p>
 
         {!ready ? (
           <div className="skeleton h-16 rounded-full" />
@@ -175,9 +179,9 @@ export function InstallSheRides() {
         ) : (
           <>
             {(android || (desktop && canPrompt)) && (
-              <button type="button" onClick={() => void install()} className="public-action public-mint install-main">
+              <button type="button" onClick={() => void install()} disabled={installing} className="public-action public-mint install-main">
                 <span className="public-action-icon public-icon-mint"><Icon name="install_mobile" size={22} /></span>
-                {canPrompt ? "Install SheRides" : android && !waited ? "প্রস্তুত হচ্ছে…" : "কীভাবে install করবেন"}
+                {installing ? "Install চালু হচ্ছে…" : canPrompt ? "Install SheRides" : "কীভাবে install করবেন"}
               </button>
             )}
 
@@ -202,7 +206,7 @@ export function InstallSheRides() {
               </section>
             )}
 
-            {android && waited && !canPrompt && (
+            {android && !canPrompt && !installing && (
               <div ref={manualRef} className="install-card">
                 <p className="install-card-title"><Icon name="android" size={20} /> Android-এ install ({info.brand})</p>
                 {info.brand !== "Chrome" && info.brand !== "Samsung Internet" && info.brand !== "Edge" && (
