@@ -1,17 +1,21 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { LoginPanel } from "@/components/auth/LoginPanel";
-import { SignupPanel } from "@/components/auth/SignupPanel";
-import { ApplyForm } from "@/components/go/ApplyForm";
-import { GoHub } from "@/components/go/GoHub";
-import { RideDetails } from "@/components/go/RideDetails";
 import { Icon } from "@/components/ui/Icon";
-import { Logo } from "@/components/ui/Logo";
 import { useAuth } from "@/lib/auth-context";
+import { HomeScreen } from "./HomeScreen";
 import "./public-app.css";
+
+// Each panel is its own download, so the home screen does not carry sign-in, booking and rider code.
+const loading = () => <p role="status">Loading…</p>;
+const LoginPanel = dynamic(() => import("@/components/auth/LoginPanel").then((m) => m.LoginPanel), { loading });
+const SignupPanel = dynamic(() => import("@/components/auth/SignupPanel").then((m) => m.SignupPanel), { loading });
+const ApplyForm = dynamic(() => import("@/components/go/ApplyForm").then((m) => m.ApplyForm), { loading });
+const GoHub = dynamic(() => import("@/components/go/GoHub").then((m) => m.GoHub), { loading });
+const RideDetails = dynamic(() => import("@/components/go/RideDetails").then((m) => m.RideDetails), { loading });
 
 export function PublicApp() {
   const params = useSearchParams();
@@ -27,45 +31,7 @@ export function PublicApp() {
   const trip = params.get("trip");
   const validTrip = trip && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(trip);
 
-  if (flow !== "partner" && flow !== "ride") {
-    return (
-      <main className="public-app public-app-home">
-        <div className="public-entry">
-          <div className="public-hero" aria-hidden="true">
-            <span className="public-hero-arch" />
-            <span className="public-hero-dot public-hero-dot-pink" />
-            <span className="public-hero-dot public-hero-dot-aqua" />
-            <Logo variant="lockup" tone="light" height={196} priority className="public-hero-logo" />
-          </div>
-          <h1 className="sr-only">SheRides</h1>
-          <Link className="public-action public-light" href="/?flow=partner">
-            <span className="public-action-icon public-icon-violet"><Icon name="two_wheeler" size={22} /></span>
-            Become a Partner
-          </Link>
-          <Link className="public-action public-mint" href="/?flow=ride">
-            <span className="public-action-icon public-icon-mint"><Icon name="location_on" size={22} /></span>
-            Take a Ride
-          </Link>
-          <footer>
-            <nav aria-label="Site information" className="flex flex-wrap justify-center gap-x-4 gap-y-2 pt-1 text-center text-sm font-semibold">
-              <Link className="underline underline-offset-4" href="/about">About</Link>
-              <Link className="underline underline-offset-4" href="/privacy">Privacy Policy</Link>
-              <Link className="underline underline-offset-4" href="/contact">Contact</Link>
-            </nav>
-            <div className="bl-family" style={{ marginTop: 12, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "10px 16px", background: "#0b1226", border: "1px solid rgba(212,166,74,.6)", borderRadius: 16, padding: "12px 18px", color: "#efe3c2", fontSize: 13, lineHeight: 1.55, textAlign: "center" }}>
-              <a href="https://www.brandlinkerbd.com/" style={{ display: "inline-flex", alignItems: "center", gap: 10, color: "#f6d27a", fontWeight: 700, textDecoration: "none" }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/brand/brandlinker-mark.webp" alt="BrandLinker logo" width={40} height={40} loading="lazy" decoding="async" style={{ width: 40, height: 40, borderRadius: "50%", display: "block" }} />
-                <span>A BrandLinker company<small style={{ display: "block", fontWeight: 500, fontSize: 11, opacity: 0.85 }}>brandlinkerbd.com</small></span>
-              </a>
-              <span>Also from BrandLinker: <a href="https://brandlinkerdubai.com/" style={{ color: "#f6d27a", textDecoration: "underline", textUnderlineOffset: 2 }}>BrandLinker Dubai</a>{" · "}<a href="https://www.brandlinkerspark.com/" style={{ color: "#f6d27a", textDecoration: "underline", textUnderlineOffset: 2 }}>BrandLinker Spark</a>{" · "}<a href="https://brandlinkerstudio.com/" style={{ color: "#f6d27a", textDecoration: "underline", textUnderlineOffset: 2 }}>BrandLinker Studio</a>{" · "}<a href="https://cheapticketfinder.site/" style={{ color: "#f6d27a", textDecoration: "underline", textUnderlineOffset: 2 }}>Cheap Ticket Finder</a></span>
-              <span>Founder &amp; owner: <a href="https://rslina.com/" style={{ color: "#f6d27a", textDecoration: "underline", textUnderlineOffset: 2 }}>RS Lina</a></span>
-            </div>
-          </footer>
-        </div>
-      </main>
-    );
-  }
+  if (flow !== "partner" && flow !== "ride") return <HomeScreen installed={installed} />;
 
   const hubHref = `/?flow=${flow}`;
   const approved = user?.verified || user?.role === "admin";
