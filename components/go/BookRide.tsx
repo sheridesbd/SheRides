@@ -78,6 +78,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
   const [hours, setHours] = useState(2);
   const [payment, setPayment] = useState<"cash" | "bkash">("cash");
   const [stopOpen, setStopOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const [stop, setStop] = useState<GoPlace | null>(null);
   const [landmark, setLandmark] = useState("");
   const [waiting, setWaiting] = useState("");
@@ -90,6 +91,8 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
   const [error, setError] = useState<string | null>(null);
 
   const km = useMemo(() => (pickup && drop ? roadKm(pickup, drop) : null), [pickup, drop]);
+  // A pre-booking only needs pickup, destination and time.
+  const extras = kind !== "scheduled" || more;
 
 
   const canSubmit = Boolean(pickup) && (kind === "hire" || Boolean(drop)) && (kind !== "scheduled" || Boolean(when));
@@ -191,7 +194,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
         <PlaceInput label="Pickup / পিকআপ" icon="trip_origin" value={pickup} onChange={onPickup} allowCurrentLocation
           autoLocate={autoLocate && !pickup} placeholder="এখানে লিখুন বা current location" />
         <PlaceInput label="Where to? / কোথায়?" icon="flag" value={drop} onChange={onDrop} near={pickup} placeholder="কোথায় যাবেন?" />
-        {stopOpen ? (
+        {!extras ? null : stopOpen ? (
           <PlaceInput label="Stop / থামবেন" icon="add_location_alt" value={stop} onChange={setStop} near={pickup} placeholder="পথে কোথাও থামবেন?" />
         ) : (
           <button type="button" onClick={() => setStopOpen(true)} className="sr-add-stop">
@@ -226,8 +229,14 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
       {/* 4. Fare */}
       <FareBreakdown kind={kind} km={kind === "hire" ? null : km} hours={hours} />
 
+      {kind === "scheduled" && (
+        <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className="self-start text-sm font-bold text-[#7044f5] underline">
+          {more ? "Hide options" : "More options: stop, landmark, note, bKash"}
+        </button>
+      )}
+
       {/* Optional pickup details */}
-      {confirmed ? (
+      {!extras ? null : confirmed ? (
         <button type="button" onClick={() => setConfirmed(false)} className="sr-card flex items-center gap-3 text-left">
           <span className="sr-tile sr-tile-aqua"><Icon name="check_circle" size={20} filled /></span>
           <span className="min-w-0 flex-1 text-sm text-[#0a3f3a]">
@@ -267,8 +276,8 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
         </div>
       )}
 
-      {/* Payment */}
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Payment">
+      {/* Payment (cash unless changed) */}
+      {extras && <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Payment">
         {PAYMENTS.map((m) => (
           <button key={m.id} type="button" role="radio" aria-checked={payment === m.id} onClick={() => setPayment(m.id)}
             className={`sr-pay ${payment === m.id ? "is-on" : ""}`}>
@@ -277,7 +286,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
             {payment === m.id && <Icon name="check_circle" size={18} filled className="ml-auto text-[#7044f5]" />}
           </button>
         ))}
-      </div>
+      </div>}
 
       {kind === "hire" && (
         <p className="rounded-2xl bg-[#fff6ec] px-4 py-3 text-sm text-[#7a4a10]">

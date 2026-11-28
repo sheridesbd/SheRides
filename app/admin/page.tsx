@@ -33,6 +33,14 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
       {riders.error && (
         <div className="mb-6 p-4 rounded-lg bg-error-container text-on-error-container font-body-sm">{riders.error}</div>
       )}
+      {riders.assignRider > 0 && (
+        <Link href="/admin/go#unassigned" className="mb-4 flex items-start gap-3 rounded-xl border border-[#a82144] bg-[#ffeef3] p-4 text-[#a82144]">
+          <Icon name="person_add" className="mt-0.5" />
+          <span className="font-label-lg">
+            Assign Rider: {riders.assignRider} {riders.assignRider === 1 ? "booking" : "bookings"} not accepted within 30 minutes.
+          </span>
+        </Link>
+      )}
       {riders.pendingPassengers > 0 && (
         <Link
           href="/admin/go#passengers"

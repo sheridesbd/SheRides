@@ -26,12 +26,12 @@ export default async function AdminGoPage() {
     supabase
       .from("go_rides")
       .select(
-        "id, rider_id, kind, status, pickup_text, drop_text, fare, completed_at, scheduled_at, created_at, rider_rating, rider_feedback, passenger_rating, passenger_feedback, passenger_id, cancelled_at, cancel_reason, passenger:profiles!go_rides_passenger_id_fkey(full_name), rider:profiles!go_rides_rider_id_fkey(full_name)"
+        "id, rider_id, kind, status, pickup_text, drop_text, fare, completed_at, scheduled_at, created_at, rider_rating, rider_feedback, passenger_rating, passenger_feedback, passenger_id, accepted_at, cancelled_at, cancel_reason, passenger:profiles!go_rides_passenger_id_fkey(full_name), rider:profiles!go_rides_rider_id_fkey(full_name)"
       )
       .order("created_at", { ascending: false })
       .limit(300),
     supabase.from("go_rides")
-      .select("id, kind, fare, hire_hours, pickup_text, drop_text, scheduled_at, passenger:profiles!go_rides_passenger_id_fkey(full_name)")
+      .select("id, kind, fare, hire_hours, pickup_text, drop_text, scheduled_at, created_at, passenger:profiles!go_rides_passenger_id_fkey(full_name)")
       .eq("status", "requested").is("rider_id", null).order("created_at", { ascending: true }),
     supabase.from("go_applications").select("user_id, full_name").eq("role", "rider").eq("status", "approved").order("full_name"),
     supabase

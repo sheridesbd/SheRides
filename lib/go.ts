@@ -417,8 +417,8 @@ export function directionsLink(from: { lat: number; lng: number } | null, to: { 
 }
 
 export const RIDE_STATUS_LABEL: Record<GoRideStatus, string> = {
-  requested: "Requested",
-  accepted: "Confirmed",
+  requested: "Waiting for a rider",
+  accepted: "Ride confirmed",
   in_progress: "In progress",
   completed: "Completed",
   cancelled: "Cancelled",

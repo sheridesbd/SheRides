@@ -18,7 +18,7 @@ import {
   roadKm,
   type GoRide,
 } from "@/lib/go";
-import { pickupPassed, sharesLocation } from "@/lib/booking-rules";
+import { acceptMinutesLeft, openToRiders, sharesLocation } from "@/lib/booking-rules";
 import { createClient } from "@/lib/supabase/client";
 
 type RideWithPassenger = GoRide & { passenger: { full_name: string; avatar_url: string | null } | null };
@@ -54,7 +54,7 @@ export function RiderMode() {
       return;
     }
     setBoardError(null);
-    setOpen(((openResult.data ?? []) as RideWithPassenger[]).filter((r) => r.passenger_id !== user.id && !pickupPassed(r)));
+    setOpen(((openResult.data ?? []) as RideWithPassenger[]).filter((r) => r.passenger_id !== user.id && (r.kind !== "scheduled" || openToRiders(r))));
     setMine((mineResult.data ?? []) as RideWithPassenger[]);
     if (stateResult.data) setOnline(Boolean(stateResult.data.is_online));
   }, [user]);
@@ -174,6 +174,7 @@ export function RiderMode() {
             {open.filter((ride) => ride.kind === "scheduled").map((ride) => (
               <article key={ride.id} className="card-surface flex flex-col gap-2 border border-[#FFB804]/30 p-4">
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#FFB804]">{formatWhen(ride.scheduled_at)}</p>
+                <p className="text-xs font-bold text-[#a82144]">Accept within {acceptMinutesLeft(ride)} min</p>
                 <p className="font-label-lg">{ride.passenger?.full_name ?? "Passenger"} · {formatTaka(ride.fare)}</p>
                 <p className="text-sm text-secondary">{ride.pickup_text}{ride.drop_text ? ` → ${ride.drop_text}` : ""}</p>
                 <button type="button" disabled={busyId === ride.id} onClick={() => void accept(ride)} className="btn btn-primary h-11 min-h-11 text-sm">

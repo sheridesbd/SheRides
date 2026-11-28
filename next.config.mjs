@@ -1,17 +1,27 @@
 /** @type {import('next').NextConfig} */
 const isDev = process.env.NODE_ENV === "development";
 
+// A separate test project (Preview) is allowed too, taken from the build's own Supabase address.
+const extraSupabase = (() => {
+  try {
+    const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+    return url.hostname === "irjybaasydqcfuldczeu.supabase.co" ? "" : ` ${url.origin} wss://${url.host}`;
+  } catch {
+    return "";
+  }
+})();
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com https://images.unsplash.com https://lh3.googleusercontent.com https://irjybaasydqcfuldczeu.supabase.co",
+  "img-src 'self' data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com https://images.unsplash.com https://lh3.googleusercontent.com https://irjybaasydqcfuldczeu.supabase.co" + extraSupabase,
   // nominatim.openstreetmap.org = free address search for ride booking pickup/drop-off.
-  "connect-src 'self' https://irjybaasydqcfuldczeu.supabase.co wss://irjybaasydqcfuldczeu.supabase.co https://nominatim.openstreetmap.org https://photon.komoot.io https://tiles.openfreemap.org https://routing.openstreetmap.de https://router.project-osrm.org",
+  "connect-src 'self' https://irjybaasydqcfuldczeu.supabase.co wss://irjybaasydqcfuldczeu.supabase.co https://nominatim.openstreetmap.org https://photon.komoot.io https://tiles.openfreemap.org https://routing.openstreetmap.de https://router.project-osrm.org" + extraSupabase,
   // Map engine (MapLibre) draws the modern map in a web worker.
   "worker-src 'self' blob:",
-  "media-src 'self' blob: https://irjybaasydqcfuldczeu.supabase.co",
+  "media-src 'self' blob: https://irjybaasydqcfuldczeu.supabase.co" + extraSupabase,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

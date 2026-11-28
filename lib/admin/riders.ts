@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ACCEPT_WINDOW_MINUTES } from "@/lib/booking-rules";
 import type { GoAppStatus, GoRideKind, GoRideStatus } from "@/lib/go";
 
 export type RiderOverview = {
@@ -8,6 +9,7 @@ export type RiderOverview = {
   suspendedRiders: number;
   onlineRiders: number;
   liveRides: number;
+  assignRider: number;
   completedToday: number;
   latestApplications: { id: string; full_name: string; status: GoAppStatus; bike_model: string | null; bike_plate: string | null }[];
   latestRides: { id: string; kind: GoRideKind; status: GoRideStatus; pickup_text: string; fare: number; rider_name: string | null }[];
@@ -28,7 +30,7 @@ export async function loadRiderOverview(supabase: SupabaseClient): Promise<Rider
   const riderApps = (status: GoAppStatus) =>
     supabase.from("go_applications").select("id", { count: "exact", head: true }).eq("role", "rider").eq("status", status);
 
-  const [pending, pendingPassengers, approved, suspended, online, live, completed, apps, rides] = await Promise.all([
+  const [pending, pendingPassengers, approved, suspended, online, live, completed, apps, rides, waiting] = await Promise.all([
     riderApps("pending"),
     supabase.from("go_applications").select("id", { count: "exact", head: true }).eq("role", "passenger").eq("status", "pending"),
     riderApps("approved"),
@@ -51,6 +53,13 @@ export async function loadRiderOverview(supabase: SupabaseClient): Promise<Rider
       .select("id, kind, status, pickup_text, fare, rider:profiles!go_rides_rider_id_fkey(full_name)")
       .order("created_at", { ascending: false })
       .limit(5),
+    supabase
+      .from("go_rides")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "requested")
+      .eq("kind", "scheduled")
+      .is("rider_id", null)
+      .lte("created_at", new Date(Date.now() - ACCEPT_WINDOW_MINUTES * 60 * 1000).toISOString()),
   ]);
 
   const failed = [pending, pendingPassengers, approved, suspended, online, live, completed, apps, rides].find((r) => r.error);
@@ -62,6 +71,7 @@ export async function loadRiderOverview(supabase: SupabaseClient): Promise<Rider
     suspendedRiders: suspended.count ?? 0,
     onlineRiders: online.count ?? 0,
     liveRides: live.count ?? 0,
+    assignRider: waiting.count ?? 0,
     completedToday: completed.count ?? 0,
     latestApplications: (apps.data ?? []) as RiderOverview["latestApplications"],
     latestRides: (rides.data ?? []).map((row: Record<string, unknown>) => {

@@ -179,7 +179,36 @@ test("a captain cannot accept after the pickup time; staff can still assign", as
   assert.equal((await rideRow(ride)).status, "accepted");
 });
 
-test("the pilot migration can be applied twice", async () => {
+// Age a request instead of waiting 30 real minutes.
+const age = (ride, minutes) => db.query("update public.go_rides set created_at = now() - make_interval(mins => $2) where id = $1", [ride, minutes]);
+
+test("path 1: a rider accepts within 30 minutes", async () => {
+  const ride = await book(8);
+  await age(ride, 29);
+  await accept(ID.riderB, ride);
+  await assert.rejects(accept(ID.riderA, ride), /already taken/);
+  assert.equal((await rideRow(ride)).status, "accepted");
+  assert.equal((await one(ID.passenger, "select * from public.go_rider_card($1)", [ride])).bike_plate, "DHA-1");
+});
+
+test("path 2: after 30 minutes riders cannot accept and the admin assigns an available rider", async () => {
+  const ride = await book(12);
+  await age(ride, 31);
+  await assert.rejects(accept(ID.riderA, ride), /30-minute acceptance time has ended/);
+  assert.equal((await rideRow(ride)).status, "requested");
+  await as(db, ID.admin, "select public.go_admin_assign_ride($1,$2)", [ride, ID.riderA]);
+  assert.equal((await rideRow(ride)).rider_id, ID.riderA);
+  assert.ok((await notes(ID.passenger)).some((n) => n.kind === "go_accepted" && n.href.endsWith(ride)));
+
+  const clash = await book(12.5);
+  await age(clash, 31);
+  await assert.rejects(as(db, ID.admin, "select public.go_admin_assign_ride($1,$2)", [clash, ID.riderA]), /already has a ride near/);
+  await as(db, ID.admin, "select public.go_admin_assign_ride($1,$2)", [clash, ID.riderB]);
+});
+
+test("the pilot migrations can be applied twice", async () => {
   const { readFileSync } = await import("node:fs");
-  await db.exec(readFileSync(new URL("../../supabase/migrations/20261129090000_scheduled_pilot_booking_rules.sql", import.meta.url), "utf8"));
+  for (const file of ["20261129090000_scheduled_pilot_booking_rules.sql", "20261129120000_accept_window_and_admin_assign.sql"]) {
+    await db.exec(readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), "utf8"));
+  }
 });

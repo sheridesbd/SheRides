@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, reviewGoApplication, reviewPartnerApplication } from "@/app/admin/go/actions";
 import { Icon } from "@/components/ui/Icon";
 import { BookingSections } from "@/components/admin/BookingSections";
 import { KIND_LABEL, RIDE_STATUS_LABEL, formatTaka, type GoRideKind, type GoRideStatus } from "@/lib/go";
-import { pickupPassed, type RideEvent } from "@/lib/booking-rules";
+import { acceptMinutesLeft, busyRiderIds, openToRiders, pickupPassed, type RideEvent } from "@/lib/booking-rules";
 
 export type AdminGoApplication = {
   id: string;
@@ -44,6 +44,7 @@ export type AdminPartnerLead = {
 export type AdminRideEvent = RideEvent & { id: string; ride_id: string };
 
 export type AdminGoRide = {
+  accepted_at: string | null;
   passenger_id: string;
   cancelled_at: string | null;
   cancel_reason: string | null;
@@ -303,7 +304,7 @@ function PartnerLeadRow({ lead }: { lead: AdminPartnerLead }) {
   );
 }
 
-type QueuedRide = { id: string; pickup_text: string; drop_text: string | null; scheduled_at: string | null; passenger?: string; kind?: string; fare?: number | null; hire_hours?: number | null };
+type QueuedRide = { id: string; pickup_text: string; drop_text: string | null; scheduled_at: string | null; created_at: string; passenger?: string; kind?: string; fare?: number | null; hire_hours?: number | null };
 type ApprovedCaptain = { user_id: string; full_name: string };
 
 /** The in-app alert for a booking that still has no captain close to pickup. */
@@ -358,9 +359,9 @@ function RideAssignment({ ride, captains }: { ride: QueuedRide; captains: Approv
         <p className="text-sm text-secondary">{ride.scheduled_at ? new Date(ride.scheduled_at).toLocaleString("en-BD", { timeZone: "Asia/Dhaka" }) : "Ride now"}</p>
       </div>
       <label className="flex flex-col gap-1 text-sm">
-        Approved captain
+        Available approved rider
         <select className="rounded-lg border border-surface-border bg-surface p-2" value={captain} onChange={(event) => setCaptain(event.target.value)} disabled={busy}>
-          <option value="">Select a captain</option>
+          <option value="">{captains.length ? "Select a rider" : "No rider available"}</option>
           {captains.map((candidate) => <option key={candidate.user_id} value={candidate.user_id}>{candidate.full_name}</option>)}
         </select>
       </label>
@@ -431,7 +432,16 @@ export function GoAdminBoard({
   const pendingPartners = partners.filter((lead) => lead.status === "pending");
   const reviewedPartners = partners.filter((lead) => lead.status !== "pending");
 
-  const urgent = queue.filter((ride) => bookingUrgency(ride)).length;
+  // Pre-bookings stay with riders for 30 minutes; everything else unassigned is the admin's now.
+  const asRequest = (ride: QueuedRide) => ({ kind: (ride.kind ?? "scheduled") as GoRideKind, status: "requested" as const, scheduled_at: ride.scheduled_at, created_at: ride.created_at });
+  const withRiders = queue.filter((ride) => openToRiders(asRequest(ride)));
+  const toAssign = queue.filter((ride) => !openToRiders(asRequest(ride)));
+
+  // Reload every minute so bookings move into Assign Rider without a manual refresh.
+  useEffect(() => {
+    const timer = window.setInterval(() => router.refresh(), 60000);
+    return () => window.clearInterval(timer);
+  }, [router]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -439,16 +449,16 @@ export function GoAdminBoard({
         {[
           ["#captains", `Rider approvals (${pendingRiders.length})`],
           ["#upcoming", "Upcoming bookings"],
-          ["#unassigned", `Unassigned bookings (${queue.length})`],
+          ["#unassigned", `Assign Rider (${toAssign.length})`],
           ["#cancellations", "Cancellations"],
           ["#commission", "Commission records"],
         ].map(([href, label]) => (
           <a key={href} href={href} className="rounded-full border border-surface-border bg-surface-container-lowest px-4 py-2 text-sm font-semibold">{label}</a>
         ))}
       </nav>
-      {urgent > 0 && (
+      {toAssign.length > 0 && (
         <a href="#unassigned" role="alert" className="rounded-2xl border border-[#a82144] bg-[#ffeef3] p-4 font-semibold text-[#a82144]">
-          {urgent} unassigned {urgent === 1 ? "booking is" : "bookings are"} due within 2 hours or overdue.
+          {toAssign.length} {toAssign.length === 1 ? "booking needs" : "bookings need"} a rider assigned.
         </a>
       )}
       <section id="queue" className="flex flex-col gap-4">
@@ -483,10 +493,18 @@ export function GoAdminBoard({
 
       <BookingSections rides={rides} events={events} eventsMissing={eventsMissing} riders={riders}>
         <section id="unassigned" className="flex flex-col gap-3">
-          <h2 className="text-lg font-bold">Unassigned bookings ({queue.length})</h2>
+          <h2 className="text-lg font-bold">Assign Rider ({toAssign.length})</h2>
+          {withRiders.map((ride) => (
+            <p key={ride.id} className="card-surface p-3 text-sm text-secondary">
+              {ride.passenger || "Passenger"} · {ride.pickup_text}: still open to riders for {acceptMinutesLeft(asRequest(ride))} min.
+            </p>
+          ))}
           {assignmentError ? <p role="alert" className="text-error">{assignmentError}</p> :
-            queue.length ? queue.map((ride) => <RideAssignment key={ride.id} ride={ride} captains={captains} />) :
-              <p className="card-surface p-4 text-secondary">Every booking has a rider.</p>}
+            toAssign.length ? toAssign.map((ride) => {
+              const busy = busyRiderIds(rides, ride.scheduled_at);
+              return <RideAssignment key={ride.id} ride={ride} captains={captains.filter((c) => !busy.has(c.user_id))} />;
+            }) :
+              <p className="card-surface p-4 text-secondary">No booking is waiting for you to assign a rider.</p>}
         </section>
       </BookingSections>
 

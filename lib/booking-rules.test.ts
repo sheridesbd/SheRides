@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dhakaInputToIso, earliestPickupInput, pickupTimeError, rideStatusNote, sharesLocation, toDhakaInput } from "./booking-rules";
+import { acceptMinutesLeft, busyRiderIds, openToRiders, dhakaInputToIso, earliestPickupInput, pickupTimeError, rideStatusNote, sharesLocation, toDhakaInput } from "./booking-rules";
 
 const now = new Date("2026-11-29T10:00:00Z"); // 16:00 in Dhaka
 
@@ -27,4 +27,18 @@ test("location is shared only near pickup or during the ride", () => {
 test("an unaccepted booking past its time says so", () => {
   const ride = { kind: "scheduled" as const, status: "requested" as const, scheduled_at: "2026-11-29T09:00:00Z" };
   assert.match(rideStatusNote(ride, now), /No rider accepted/);
+});
+
+test("riders have 30 minutes to accept", () => {
+  const ride = { kind: "scheduled" as const, status: "requested" as const, scheduled_at: "2026-11-29T15:00:00Z", created_at: "2026-11-29T09:45:00Z" };
+  assert.equal(acceptMinutesLeft(ride, now), 15);
+  assert.equal(openToRiders(ride, now), true);
+  assert.equal(openToRiders(ride, new Date("2026-11-29T10:15:00Z")), false);
+  assert.match(rideStatusNote(ride, new Date("2026-11-29T10:20:00Z")), /assigning a rider/);
+});
+
+test("a rider with a ride near the pickup time is not available", () => {
+  const taken = { id: "a", rider_id: "r1", status: "accepted" as const, scheduled_at: "2026-11-29T15:30:00Z", created_at: "2026-11-29T09:00:00Z" };
+  assert.deepEqual([...busyRiderIds([taken], "2026-11-29T15:00:00Z")], ["r1"]);
+  assert.equal(busyRiderIds([taken], "2026-11-29T18:00:00Z").size, 0);
 });
