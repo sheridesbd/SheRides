@@ -16,7 +16,8 @@ type LogoProps = {
 export function Logo({ variant = "mark", height = 48, tone = "dark", suffix, className = "", priority = false }: LogoProps) {
   const asset = brandAssets[variant];
   const width = Math.max(1, Math.round(height * asset.ratio));
-  const sizes = `${width * 2}px`;
+  // `sizes` is in CSS pixels; the browser already multiplies by the screen density.
+  const sizes = `${width}px`;
   const frame = "absolute inset-0 h-full w-full object-contain";
   const darkFrame = variant === "badge" ? frame : `${frame} rounded-lg bg-[#f0e9ff] p-1`;
   const imageProps = { quality: 75 as const, priority };

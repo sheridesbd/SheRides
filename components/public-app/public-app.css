@@ -41,7 +41,7 @@
     #efe7ff;
 }
 .public-app-home { display: grid; place-items: center; }
-.public-entry, .public-panel {
+.public-panel {
   width: min(100%, 28rem);
   margin-inline: auto;
   padding: clamp(18px, 4vw, 32px);
@@ -49,21 +49,6 @@
   border-radius: 30px;
   background: linear-gradient(180deg, #ffffff, #fbf8ff);
   box-shadow: 0 30px 60px -20px #7244f240, 0 8px 18px -10px #7244f226, inset 0 1px 0 #fff;
-}
-.public-entry { display: grid; gap: 14px; }
-.public-hero {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 252px;
-  margin-bottom: 8px;
-  overflow: hidden;
-  border-radius: 26px;
-  background:
-    radial-gradient(70% 55% at 50% 0%, #c6a6ff 0, transparent 70%),
-    radial-gradient(45% 35% at 90% 90%, #b58dff 0, transparent 70%),
-    linear-gradient(170deg, #a47cf7, #7a4bfd 60%, #6a3cf0);
-  box-shadow: 0 22px 40px -14px #7a4bfd88, inset 0 1px 0 #ffffff66, inset 0 -6px 18px #5328d633;
 }
 .public-hero-arch {
   position: absolute;
@@ -198,7 +183,7 @@
 
 /* Light palette for the signed-in panels: remap dark-theme leftovers (scoped to public flows only). */
 :is(.public-app, .admin-app) :is(h1, h2, h3):not([class*="text-"]) { color: #251b3a; }
-:is(.public-app, .admin-app) :is([class*="from-["], .public-hero) :is(h1, h2, h3) { color: inherit; }
+:is(.public-app, .admin-app) [class*="from-["] :is(h1, h2, h3) { color: inherit; }
 :is(.public-app, .admin-app) .public-auth h1 { color: #7044f5; }
 :is(.public-app, .admin-app) [class*="text-white/"] { color: #5e5276; }
 :is(.public-app, .admin-app) :is([class*="text-[#e4e1e9]"], [class*="text-[#f8f3ff]"]) { color: #251b3a; }
