@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EarningsPanel } from "@/components/go/EarningsPanel";
+import { MyRides } from "@/components/go/MyRides";
 import { Avatar } from "@/components/ui/Avatar";
 import { Icon } from "@/components/ui/Icon";
 import { useAuth } from "@/lib/auth-context";
@@ -17,6 +18,7 @@ import {
   roadKm,
   type GoRide,
 } from "@/lib/go";
+import { pickupPassed, sharesLocation } from "@/lib/booking-rules";
 import { createClient } from "@/lib/supabase/client";
 
 type RideWithPassenger = GoRide & { passenger: { full_name: string; avatar_url: string | null } | null };
@@ -52,7 +54,7 @@ export function RiderMode() {
       return;
     }
     setBoardError(null);
-    setOpen(((openResult.data ?? []) as RideWithPassenger[]).filter((r) => r.passenger_id !== user.id));
+    setOpen(((openResult.data ?? []) as RideWithPassenger[]).filter((r) => r.passenger_id !== user.id && !pickupPassed(r)));
     setMine((mineResult.data ?? []) as RideWithPassenger[]);
     if (stateResult.data) setOnline(Boolean(stateResult.data.is_online));
   }, [user]);
@@ -89,16 +91,17 @@ export function RiderMode() {
     if (error) setMessage(goErrorMessage(error));
   }, []);
 
-  // While online (or on an active ride) send location every 20 seconds so passengers can track.
+  // While online (or near a confirmed pickup) send location every 20 seconds so passengers can track.
+  const tracking = mine.some((ride) => sharesLocation(ride));
   useEffect(() => {
-    const active = online || mine.length > 0;
+    const active = online || tracking;
     if (!active) return;
     void sendBeat(online);
     heartbeat.current = window.setInterval(() => void sendBeat(online), 20000);
     return () => {
       if (heartbeat.current) window.clearInterval(heartbeat.current);
     };
-  }, [online, mine.length, sendBeat]);
+  }, [online, tracking, sendBeat]);
 
   async function toggle() {
     setMessage(null);
@@ -135,6 +138,7 @@ export function RiderMode() {
           <span className={`absolute top-1 w-9 h-9 rounded-full bg-white shadow transition-all ${online ? "left-10" : "left-1"}`} />
         </button>
         <div>
+          <p className="text-xs font-bold text-green-700">Captain application: Approved</p>
           <p className="font-headline-md text-[20px] font-bold">{online ? "You are online" : "You are offline"}</p>
           <p className="font-body-sm text-secondary">
             {online ? "Keep this page open to receive ride-now requests near you." : "Go online to receive ride-now requests. Pre-bookings show below anytime."}
@@ -144,35 +148,34 @@ export function RiderMode() {
       {message && <p className="font-body-sm text-error" role="alert">{message}</p>}
       <EarningsPanel />
 
-      {mine.length > 0 && (
-        <section>
-          <h3 className="font-headline-md text-[18px] font-bold mb-3">Your active rides</h3>
+      <section>
+        <h3 className="font-headline-md text-[18px] font-bold mb-3">Upcoming rides</h3>
+        {mine.length === 0 && <p className="card-surface p-4 text-sm text-secondary">No confirmed rides yet. Accept a pre-booking below.</p>}
           <div className="flex flex-col gap-3">
             {mine.map((ride) => (
               <Link key={ride.id} href={`/?flow=partner&trip=${ride.id}`} className="card-surface card-hover p-4 flex items-center gap-3">
                 <Icon name="two_wheeler" className="text-accent-magenta" />
                 <div className="flex-1 min-w-0">
                   <p className="font-label-lg truncate">{ride.passenger?.full_name ?? "Passenger"} · {RIDE_STATUS_LABEL[ride.status]}</p>
-                  <p className="font-body-sm text-tertiary truncate">{ride.pickup_text}</p>
+                  <p className="font-body-sm text-tertiary truncate">{ride.kind === "scheduled" ? `${formatWhen(ride.scheduled_at)} · ` : ""}{ride.pickup_text}</p>
                 </div>
                 <Icon name="chevron_right" />
               </Link>
             ))}
           </div>
-        </section>
-      )}
+      </section>
 
       <section>
-        <h3 className="font-headline-md text-[18px] font-bold mb-3">Pre-booked ahead</h3>
+        <h3 className="font-headline-md text-[18px] font-bold mb-3">Pre-bookings you can accept</h3>
         {open.filter((ride) => ride.kind === "scheduled").length === 0 ? (
-          <p className="card-surface mb-4 p-4 text-sm text-secondary">No scheduled rides waiting.</p>
+          <p className="card-surface mb-4 p-4 text-sm text-secondary">No pre-bookings waiting for a rider.</p>
         ) : (
           <div className="mb-6 flex flex-col gap-3">
             {open.filter((ride) => ride.kind === "scheduled").map((ride) => (
               <article key={ride.id} className="card-surface flex flex-col gap-2 border border-[#FFB804]/30 p-4">
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#FFB804]">{formatWhen(ride.scheduled_at)}</p>
                 <p className="font-label-lg">{ride.passenger?.full_name ?? "Passenger"} · {formatTaka(ride.fare)}</p>
-                <p className="text-sm text-white/70">{ride.pickup_text}{ride.drop_text ? ` → ${ride.drop_text}` : ""}</p>
+                <p className="text-sm text-secondary">{ride.pickup_text}{ride.drop_text ? ` → ${ride.drop_text}` : ""}</p>
                 <button type="button" disabled={busyId === ride.id} onClick={() => void accept(ride)} className="btn btn-primary h-11 min-h-11 text-sm">
                   {busyId === ride.id ? "Accepting…" : "Accept pre-book"}
                 </button>
@@ -222,6 +225,11 @@ export function RiderMode() {
             })}
           </div>
         )}
+      </section>
+
+      <section>
+        <h3 className="font-headline-md text-[18px] font-bold mb-3">Completed rides</h3>
+        <MyRides role="rider" />
       </section>
     </div>
   );

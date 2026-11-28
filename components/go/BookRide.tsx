@@ -13,28 +13,16 @@ import {
   type GoRideKind,
   type GoService,
 } from "@/lib/go";
+import { MIN_NOTICE_HOURS, dhakaInputToIso, earliestPickupInput, latestPickupInput, pickupTimeError } from "@/lib/booking-rules";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/storage";
 import { PlaceInput } from "./PlaceInput";
 
 const KINDS: { id: GoRideKind; label: string; bn: string }[] = [
-  { id: "now", label: "Ride now", bn: "এখনই" },
   { id: "scheduled", label: "Pre-book", bn: "প্রি-বুক" },
+  { id: "now", label: "Ride now", bn: "এখনই" },
   { id: "hire", label: "Hire", bn: "হায়ার" },
 ];
-
-function minDateTime() {
-  const d = new Date(Date.now() + 20 * 60 * 1000);
-  d.setSeconds(0, 0);
-  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
-}
-
-function maxDateTime() {
-  const d = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
-}
 
 function joinDateTime(date: string, time: string) {
   if (!date || !time) return "";
@@ -84,7 +72,7 @@ const fieldClass =
 /** Live Ride booking: ride type → pickup → where to (+ optional stop) → pickup details → payment → fare → request. */
 export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: BookRideProps) {
   const router = useRouter();
-  const [kind, setKind] = useState<GoRideKind>("now");
+  const [kind, setKind] = useState<GoRideKind>("scheduled");
   const service: GoService = "ev_bike";
   const [when, setWhen] = useState("");
   const [hours, setHours] = useState(2);
@@ -131,7 +119,8 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
     setError(null);
     if (!pickup) return setError("Set a pickup point, or allow location access.");
     if (kind !== "hire" && !drop) return setError("Choose where you are going from the suggestions.");
-    if (kind === "scheduled" && !when) return setError("Choose a pickup date and time.");
+    const timeError = kind === "scheduled" ? pickupTimeError(when) : null;
+    if (timeError) return setError(timeError);
     const supabase = createClient();
     if (!supabase) return setError("Ride booking is not connected yet.");
     setBusy(true);
@@ -143,7 +132,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
       p_drop_text: drop?.label ?? null,
       p_drop_lat: drop?.lat ?? null,
       p_drop_lng: drop?.lng ?? null,
-      p_scheduled_at: kind !== "now" && when ? new Date(when).toISOString() : null,
+      p_scheduled_at: kind === "scheduled" ? dhakaInputToIso(when) : null,
       p_hire_hours: kind === "hire" ? hours : null,
       p_payment: payment,
       p_note: note || null,
@@ -185,22 +174,6 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
         ))}
       </div>
 
-      {kind === "scheduled" && (
-        <div className="sr-card grid grid-cols-2 gap-2">
-          <label className="block">
-            <span className="sr-mini-label">তারিখ</span>
-            <input type="date" min={minDateTime().slice(0, 10)} max={maxDateTime().slice(0, 10)} value={when.slice(0, 10)}
-              onChange={(event) => setWhen(joinDateTime(event.target.value, when.slice(11, 16) || "09:00"))}
-              className={`${fieldClass} px-3 [color-scheme:light]`} />
-          </label>
-          <label className="block">
-            <span className="sr-mini-label">সময়</span>
-            <input type="time" value={when.slice(11, 16)}
-              onChange={(event) => setWhen(joinDateTime(when.slice(0, 10) || minDateTime().slice(0, 10), event.target.value))}
-              className={`${fieldClass} px-3 [color-scheme:light]`} />
-          </label>
-        </div>
-      )}
       {kind === "hire" && (
         <div className="sr-card flex items-center justify-between">
           <span className="flex items-center gap-2 text-sm font-bold text-[#251b3a]"><span className="sr-tile sr-tile-peach"><Icon name="timer" size={18} /></span> কত ঘণ্টা?</span>
@@ -227,7 +200,33 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
         )}
       </div>
 
-      {/* 3. Pickup details */}
+      {/* 3. Date and time (Bangladesh time) */}
+      {kind === "scheduled" && (
+        <div className="sr-card">
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="sr-mini-label">তারিখ / Date</span>
+              <input type="date" min={earliestPickupInput().slice(0, 10)} max={latestPickupInput().slice(0, 10)} value={when.slice(0, 10)}
+                onChange={(event) => setWhen(joinDateTime(event.target.value, when.slice(11, 16) || earliestPickupInput().slice(11, 16)))}
+                className={`${fieldClass} px-3 [color-scheme:light]`} />
+            </label>
+            <label className="block">
+              <span className="sr-mini-label">সময় / Time</span>
+              <input type="time" value={when.slice(11, 16)}
+                onChange={(event) => setWhen(joinDateTime(when.slice(0, 10) || earliestPickupInput().slice(0, 10), event.target.value))}
+                className={`${fieldClass} px-3 [color-scheme:light]`} />
+            </label>
+          </div>
+          <p className={`mt-2 text-xs ${when && pickupTimeError(when) ? "font-bold text-[#a82144]" : "text-[#5e5276]"}`} role="status">
+            {(when && pickupTimeError(when)) || `Bangladesh time. Book at least ${MIN_NOTICE_HOURS} hours ahead.`}
+          </p>
+        </div>
+      )}
+
+      {/* 4. Fare */}
+      <FareBreakdown kind={kind} km={kind === "hire" ? null : km} hours={hours} />
+
+      {/* Optional pickup details */}
       {confirmed ? (
         <button type="button" onClick={() => setConfirmed(false)} className="sr-card flex items-center gap-3 text-left">
           <span className="sr-tile sr-tile-aqua"><Icon name="check_circle" size={20} filled /></span>
@@ -268,7 +267,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
         </div>
       )}
 
-      {/* 4. Payment */}
+      {/* Payment */}
       <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Payment">
         {PAYMENTS.map((m) => (
           <button key={m.id} type="button" role="radio" aria-checked={payment === m.id} onClick={() => setPayment(m.id)}
@@ -280,7 +279,6 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
         ))}
       </div>
 
-      <FareBreakdown kind={kind} km={kind === "hire" ? null : km} hours={hours} />
       {kind === "hire" && (
         <p className="rounded-2xl bg-[#fff6ec] px-4 py-3 text-sm text-[#7a4a10]">
           Hire request সরাসরি confirm হয় না। SheRides admin বা moderator ভাড়া ঠিক করে captain দিয়ে দেবেন, তখন notification পাবেন।

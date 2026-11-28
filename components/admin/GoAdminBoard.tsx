@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, reviewGoApplication, reviewPartnerApplication } from "@/app/admin/go/actions";
 import { Icon } from "@/components/ui/Icon";
+import { BookingSections } from "@/components/admin/BookingSections";
 import { KIND_LABEL, RIDE_STATUS_LABEL, formatTaka, type GoRideKind, type GoRideStatus } from "@/lib/go";
+import { pickupPassed, type RideEvent } from "@/lib/booking-rules";
 
 export type AdminGoApplication = {
   id: string;
@@ -39,7 +41,12 @@ export type AdminPartnerLead = {
   admin_notes: string | null;
 };
 
+export type AdminRideEvent = RideEvent & { id: string; ride_id: string };
+
 export type AdminGoRide = {
+  passenger_id: string;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
   id: string;
   rider_id: string | null;
   completed_at: string | null;
@@ -299,6 +306,19 @@ function PartnerLeadRow({ lead }: { lead: AdminPartnerLead }) {
 type QueuedRide = { id: string; pickup_text: string; drop_text: string | null; scheduled_at: string | null; passenger?: string; kind?: string; fare?: number | null; hire_hours?: number | null };
 type ApprovedCaptain = { user_id: string; full_name: string };
 
+/** The in-app alert for a booking that still has no captain close to pickup. */
+function UrgencyBadge({ ride }: { ride: QueuedRide }) {
+  const urgency = bookingUrgency(ride);
+  if (!urgency) return null;
+  return <span className="ml-1 rounded-full bg-[#ffeef3] px-2 py-0.5 text-xs font-bold text-[#a82144]">{urgency}</span>;
+}
+
+function bookingUrgency(ride: QueuedRide) {
+  if (!ride.scheduled_at) return null;
+  if (pickupPassed({ kind: "scheduled", status: "requested", scheduled_at: ride.scheduled_at })) return "Pickup time passed";
+  return new Date(ride.scheduled_at).getTime() - Date.now() <= 2 * 60 * 60 * 1000 ? "Pickup within 2 hours" : null;
+}
+
 function RideAssignment({ ride, captains }: { ride: QueuedRide; captains: ApprovedCaptain[] }) {
   const [captain, setCaptain] = useState("");
   const [busy, setBusy] = useState(false);
@@ -332,6 +352,7 @@ function RideAssignment({ ride, captains }: { ride: QueuedRide; captains: Approv
           <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-bold ${hire ? "bg-[#fff0e0] text-[#8a4a00]" : ride.scheduled_at ? "bg-[#efe7ff] text-[#4a2e8a]" : "bg-[#e3faf6] text-[#0a3f3a]"}`}>
             {hire ? `Hire ${ride.hire_hours ?? ""}h · needs your approval` : ride.scheduled_at ? "Pre-book" : "Ride now"}
           </span>
+          <UrgencyBadge ride={ride} />
         </p>
         <p className="text-sm text-secondary">{ride.pickup_text}{ride.drop_text ? ` → ${ride.drop_text}` : ""}</p>
         <p className="text-sm text-secondary">{ride.scheduled_at ? new Date(ride.scheduled_at).toLocaleString("en-BD", { timeZone: "Asia/Dhaka" }) : "Ride now"}</p>
@@ -365,6 +386,8 @@ export function GoAdminBoard({
   queue,
   captains,
   assignmentError,
+  events,
+  eventsMissing,
 }: {
   applications: AdminGoApplication[];
   rides: AdminGoRide[];
@@ -373,6 +396,8 @@ export function GoAdminBoard({
   queue: QueuedRide[];
   captains: ApprovedCaptain[];
   assignmentError: string | null;
+  events: AdminRideEvent[];
+  eventsMissing: boolean;
 }) {
   const router = useRouter();
   const [role, setRole] = useState<Role>("rider");
@@ -406,8 +431,26 @@ export function GoAdminBoard({
   const pendingPartners = partners.filter((lead) => lead.status === "pending");
   const reviewedPartners = partners.filter((lead) => lead.status !== "pending");
 
+  const urgent = queue.filter((ride) => bookingUrgency(ride)).length;
+
   return (
     <div className="flex flex-col gap-8">
+      <nav aria-label="Sections on this page" className="flex flex-wrap gap-2">
+        {[
+          ["#captains", `Rider approvals (${pendingRiders.length})`],
+          ["#upcoming", "Upcoming bookings"],
+          ["#unassigned", `Unassigned bookings (${queue.length})`],
+          ["#cancellations", "Cancellations"],
+          ["#commission", "Commission records"],
+        ].map(([href, label]) => (
+          <a key={href} href={href} className="rounded-full border border-surface-border bg-surface-container-lowest px-4 py-2 text-sm font-semibold">{label}</a>
+        ))}
+      </nav>
+      {urgent > 0 && (
+        <a href="#unassigned" role="alert" className="rounded-2xl border border-[#a82144] bg-[#ffeef3] p-4 font-semibold text-[#a82144]">
+          {urgent} unassigned {urgent === 1 ? "booking is" : "bookings are"} due within 2 hours or overdue.
+        </a>
+      )}
       <section id="queue" className="flex flex-col gap-4">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#ffb95f]">One queue</p>
@@ -430,13 +473,22 @@ export function GoAdminBoard({
       </section>
 
       <section id="captains" className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold">Captains — give rides ({pendingRiders.length})</h2>
+        <h2 className="text-lg font-bold">Rider approvals ({pendingRiders.length})</h2>
         <p className="text-sm text-white/60">Review the selfie, NID and driving licence. Approve only when the applicant meets the women-only policy and the identity documents match.</p>
         {pendingRiders.map((app) => (
           <VerificationRow key={app.id} app={app} rides={ridesByRider.get(app.user_id) ?? []} />
         ))}
         {pendingRiders.length === 0 && <p className="card-surface p-6 text-center text-sm text-white/60">No captain applications waiting.</p>}
       </section>
+
+      <BookingSections rides={rides} events={events} eventsMissing={eventsMissing} riders={riders}>
+        <section id="unassigned" className="flex flex-col gap-3">
+          <h2 className="text-lg font-bold">Unassigned bookings ({queue.length})</h2>
+          {assignmentError ? <p role="alert" className="text-error">{assignmentError}</p> :
+            queue.length ? queue.map((ride) => <RideAssignment key={ride.id} ride={ride} captains={captains} />) :
+              <p className="card-surface p-4 text-secondary">Every booking has a rider.</p>}
+        </section>
+      </BookingSections>
 
       <section id="partners" className="flex flex-col gap-3">
         <h2 className="text-lg font-bold">Partner leads ({pendingPartners.length})</h2>
@@ -506,7 +558,7 @@ export function GoAdminBoard({
               filter === f ? "bg-accent-magenta text-white border-accent-magenta" : "border-surface-border bg-surface-container-lowest"
             }`}
           >
-            {f} ({counts[f]})
+            {f === "rejected" ? "needs resubmission" : f} ({counts[f]})
           </button>
         ))}
       </nav>
@@ -535,13 +587,6 @@ export function GoAdminBoard({
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold">Unclaimed Ride Queue</h2>
-        {assignmentError ? <p role="alert" className="text-error">{assignmentError}</p> :
-          queue.length ? queue.map((ride) => <RideAssignment key={ride.id} ride={ride} captains={captains} />) :
-            <p className="card-surface p-4 text-secondary">No unclaimed rides.</p>}
-      </section>
-
-      <section className="flex flex-col gap-3">
         <h2 className="text-lg font-bold">Live rides</h2>
         {rides
           .filter((ride) => ride.status === "requested" || ride.status === "accepted" || ride.status === "in_progress")
@@ -561,8 +606,10 @@ export function GoAdminBoard({
                 <button
                   type="button"
                   onClick={async () => {
+                    if (!window.confirm("Cancel this booking? Both sides will be notified.")) return;
                     const result = await adminCancelGoRide(ride.id);
-                    if (!result.error) router.refresh();
+                    if (result.error) window.alert(result.error);
+                    else router.refresh();
                   }}
                   className="self-end h-9 rounded-lg border border-error px-4 text-sm font-semibold text-error"
                 >

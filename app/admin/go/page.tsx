@@ -1,4 +1,4 @@
-import { GoAdminBoard, type AdminGoApplication, type AdminGoRide, type AdminPartnerLead } from "@/components/admin/GoAdminBoard";
+import { GoAdminBoard, type AdminGoApplication, type AdminGoRide, type AdminPartnerLead, type AdminRideEvent } from "@/components/admin/GoAdminBoard";
 import { BackLink } from "@/components/ui/BackLink";
 import { requireStaff } from "@/lib/supabase/require-admin";
 
@@ -26,7 +26,7 @@ export default async function AdminGoPage() {
     supabase
       .from("go_rides")
       .select(
-        "id, rider_id, kind, status, pickup_text, drop_text, fare, completed_at, scheduled_at, created_at, rider_rating, rider_feedback, passenger_rating, passenger_feedback, passenger:profiles!go_rides_passenger_id_fkey(full_name), rider:profiles!go_rides_rider_id_fkey(full_name)"
+        "id, rider_id, kind, status, pickup_text, drop_text, fare, completed_at, scheduled_at, created_at, rider_rating, rider_feedback, passenger_rating, passenger_feedback, passenger_id, cancelled_at, cancel_reason, passenger:profiles!go_rides_passenger_id_fkey(full_name), rider:profiles!go_rides_rider_id_fkey(full_name)"
       )
       .order("created_at", { ascending: false })
       .limit(300),
@@ -40,6 +40,12 @@ export default async function AdminGoPage() {
       .order("created_at", { ascending: false })
       .limit(200),
   ]);
+
+  const eventResult = await supabase
+    .from("go_ride_events")
+    .select("id, ride_id, actor_role, event, reason, created_at")
+    .order("created_at", { ascending: false })
+    .limit(100);
 
   // Sign every private document link in ONE storage call (was one network call per photo).
   const rowsList = (appRows ?? []) as Record<string, unknown>[];
@@ -113,6 +119,8 @@ export default async function AdminGoPage() {
           assignmentError={queueResult.error?.message ?? captainResult.error?.message ?? null}
           partners={(partnerResult.data ?? []) as AdminPartnerLead[]}
           partnerNote={partnerResult.error ? partnerResult.error.message : null}
+          events={(eventResult.data ?? []) as AdminRideEvent[]}
+          eventsMissing={Boolean(eventResult.error)}
         />
       )}
     </div>

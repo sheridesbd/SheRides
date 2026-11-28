@@ -50,7 +50,20 @@ export function EarningsPanel() {
           </div>
         ))}
       </div>
-      <p className="mt-3 text-xs text-white/50">Cash and wallet fares already recorded on completed rides. This is not a payout.</p>
+      <dl className="mt-3 grid grid-cols-2 gap-2">
+        {[
+          ["Fare collected", summary.total],
+          ["Commission due", 0],
+          ["Confirmed deposits", 0],
+          ["Outstanding balance", 0],
+        ].map(([label, amount]) => (
+          <div key={label} className="rounded-2xl bg-black/25 px-3 py-2">
+            <dt className="text-[10px] font-bold uppercase tracking-wider text-[#ffb95f]">{label}</dt>
+            <dd className="text-base font-bold text-[#ddb7ff]">{formatTaka(Number(amount))}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-xs text-white/50">Fare collected is the total of your completed rides (latest 400). SheRides is not charging commission yet, so nothing is due. This is not a payout.</p>
     </section>
   );
 }

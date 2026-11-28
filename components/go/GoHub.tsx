@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { RideDeck } from "@/components/go/BookRide";
+import { MemberNav } from "@/components/go/MemberNav";
+import { MyRides } from "@/components/go/MyRides";
 import { RiderMode } from "@/components/go/RiderMode";
 import { Icon } from "@/components/ui/Icon";
 import { useAuth } from "@/lib/auth-context";
@@ -24,6 +26,13 @@ const STATUS_STYLE: Record<string, string> = {
   suspended: "bg-red-500/15 text-red-500",
 };
 
+const STATUS_TEXT: Record<string, string> = {
+  pending: "Pending",
+  approved: "Approved",
+  rejected: "Needs resubmission",
+  suspended: "Suspended",
+};
+
 function ApplyCard({ role, app }: { role: GoRole; app: GoApplication | undefined }) {
   const rider = role === "rider";
   const status = app?.status;
@@ -37,7 +46,7 @@ function ApplyCard({ role, app }: { role: GoRole; app: GoApplication | undefined
           <h3 className="font-headline-md text-[20px] font-bold">{rider ? "Become a rider" : "Book rides"}</h3>
           <p className="font-body-sm text-secondary">{rider ? "Earn by giving rides to women" : "Safe rides with women riders"}</p>
         </div>
-        {status && <span className={`px-3 py-1 rounded-full font-label-lg text-xs capitalize ${STATUS_STYLE[status]}`}>{status}</span>}
+        {status && <span className={`px-3 py-1 rounded-full font-label-lg text-xs ${STATUS_STYLE[status]}`}>{STATUS_TEXT[status]}</span>}
       </div>
       {status === "pending" && (
         <div className="rounded-2xl border border-[#ffb95f]/40 bg-[#1a1a24] p-4 text-[#e4e1e9]" role="status">
@@ -51,7 +60,7 @@ function ApplyCard({ role, app }: { role: GoRole; app: GoApplication | undefined
         </div>
       )}
       {(status === "rejected" || status === "suspended") && app?.admin_notes && (
-        <p className="font-body-sm text-error">Admin note: {app.admin_notes}</p>
+        <p className="font-body-sm text-error">{status === "rejected" ? "What to fix: " : "Reason: "}{app.admin_notes}</p>
       )}
       {(!status || status === "rejected") && (
         <Link href={`/?flow=${rider ? "partner" : "ride"}&step=apply`} className="btn btn-primary">
@@ -87,7 +96,6 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
       .from("go_rides")
       .select("*")
       .eq("passenger_id", user.id)
-      .eq("kind", "now")
       .in("status", ["requested", "accepted", "in_progress"])
       .order("created_at", { ascending: false })
       .limit(1)
@@ -130,9 +138,20 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
     return (
       <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-4 px-4 py-5 sm:px-6 sm:py-8">
         <h1 className="text-2xl font-bold">Rider Mode</h1>
+        <MemberNav flow="partner" />
         {notices}
         {apps && canRide && <RiderMode />}
         {apps && !canRide && <ApplyCard role="rider" app={rider} />}
+      </div>
+    );
+  }
+
+  if (params.get("view") === "bookings") {
+    return (
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 p-1 sm:p-2">
+        <h1 className="text-2xl font-bold">My bookings</h1>
+        <MemberNav flow="ride" view="bookings" />
+        <MyRides role="passenger" />
       </div>
     );
   }
@@ -148,6 +167,7 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
         </div>
         <span className="sr-ride-hero-icon" aria-hidden="true"><Icon name="electric_moped" size={34} /></span>
       </header>
+      <div className="mb-3"><MemberNav flow="ride" /></div>
       {notices}
     </RideDeck>
   );

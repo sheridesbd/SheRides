@@ -20,6 +20,8 @@ import {
   roadKm,
   type GoRide,
 } from "@/lib/go";
+import { LOCATION_LEAD_MINUTES, rideEventText, rideStatusNote, sharesLocation, type RideEvent } from "@/lib/booking-rules";
+import { SHERIDES_CONTACT_EMAIL } from "@/components/public-app/PublicInfoPage";
 import { createClient } from "@/lib/supabase/client";
 import { FavouriteCaptain } from "@/components/go/FavouriteCaptain";
 import { LiveRideBoard, RideRating } from "@/components/go/RideFollowup";
@@ -45,6 +47,8 @@ export function RideDetails({ id }: { id: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [stops, setStops] = useState<{ id: string; label: string }[]>([]);
+  const [events, setEvents] = useState<RideEvent[]>([]);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   const isPassenger = Boolean(ride && user && ride.passenger_id === user.id);
   const isRider = Boolean(ride && user && ride.rider_id === user.id);
@@ -74,6 +78,9 @@ export function RideDetails({ id }: { id: string }) {
     setPassenger((p as Person | null) ?? null);
     const stopsResult = await supabase.from("go_ride_stops").select("id, label, position").eq("ride_id", row.id).order("position");
     setStops(stopsResult.error ? [] : ((stopsResult.data ?? []) as { id: string; label: string }[]));
+    // Missing before the pilot migration is applied; the history then shows timestamps only.
+    const eventResult = await supabase.from("go_ride_events").select("actor_role, event, reason, created_at").eq("ride_id", row.id).order("created_at");
+    setEvents(eventResult.error ? [] : ((eventResult.data ?? []) as RideEvent[]));
     if (user && row.passenger_id === user.id) {
       const { data: s } = await supabase.from("go_ride_secrets").select("pin, share_token").eq("ride_id", row.id).maybeSingle();
       setSecret((s as { pin: string; share_token: string } | null) ?? null);
@@ -105,9 +112,7 @@ export function RideDetails({ id }: { id: string }) {
   }, [live.position]);
 
   // The rider's phone streams her position (~every 4 s) while the ride is active.
-  const gps = useDriverLocationSender(
-    isRider && (rideStatus === "accepted" || rideStatus === "in_progress")
-  );
+  const gps = useDriverLocationSender(isRider && ride != null && sharesLocation(ride));
 
   async function call(fn: string, args: Record<string, unknown>, done?: string) {
     const supabase = createClient();
@@ -161,10 +166,21 @@ export function RideDetails({ id }: { id: string }) {
       : null;
   const active = ride.status === "accepted" || ride.status === "in_progress";
   const alreadyRated = isPassenger ? ride.rider_rating != null : ride.passenger_rating != null;
+  const backHref = isRider ? "/?flow=partner" : "/?flow=ride&view=bookings";
+  const cancelledBy = events.filter((e) => e.event === "cancelled").at(-1);
+  const history = [
+    { at: ride.created_at, text: "Requested" },
+    { at: ride.accepted_at, text: "Confirmed with a rider" },
+    { at: ride.started_at, text: "Ride started" },
+    { at: ride.completed_at, text: "Completed" },
+    ...events.map((e) => ({ at: e.created_at, text: `${rideEventText(e)}${e.reason ? ` · ${e.reason}` : ""}` })),
+  ]
+    .filter((item): item is { at: string; text: string } => Boolean(item.at))
+    .sort((a, b) => a.at.localeCompare(b.at));
 
   return (
     <div className="w-full max-w-xl mx-auto px-container-margin-mobile lg:px-0 py-8 flex flex-col gap-5">
-      <BackLink href={isRider ? "/?flow=partner" : "/?flow=ride"} label="Book a Ride" />
+      <BackLink href={backHref} label={isRider ? "Rider mode" : "My bookings"} />
 
       <header className="rounded-[24px] p-6 text-white bg-gradient-to-br from-[#14163a] via-[#4c45c4] to-[#16708a] shadow-xl">
         <p className="font-label-caps text-label-caps opacity-80">{KIND_LABEL[ride.kind].toUpperCase()} · {ride.kind === "now" ? "NOW" : formatWhen(ride.scheduled_at)}</p>
@@ -172,6 +188,7 @@ export function RideDetails({ id }: { id: string }) {
           {ride.status === "requested" && <span className="w-3 h-3 rounded-full bg-white animate-pulse" />}
           {RIDE_STATUS_LABEL[ride.status]}
         </h1>
+        <p className="mt-1 text-sm">{rideStatusNote(ride)}{ride.status === "cancelled" && cancelledBy ? ` ${rideEventText(cancelledBy)}.` : ""}</p>
         <p className="font-headline-md text-[22px] mt-1">{formatTaka(ride.fare)} · {ride.payment_method === "bkash" ? "bKash" : ride.payment_method === "nagad" ? "Nagad" : "Cash"}</p>
         {stepIndex >= 0 && (
           <div className="mt-4 grid grid-cols-4 gap-1.5">
@@ -262,7 +279,20 @@ export function RideDetails({ id }: { id: string }) {
             {live.isStale && <span className="text-secondary font-body-sm"> · signal weak</span>}
           </a>
         )}
-        {isRider && active && (
+        {isPassenger && active && (
+          <p className="flex gap-3 text-secondary">
+            <Icon name="schedule" />
+            {ride.rider_seen_at
+              ? `Rider location last updated ${formatWhen(ride.rider_seen_at)}`
+              : sharesLocation(ride)
+                ? "Waiting for the rider's location."
+                : `Rider location appears from ${LOCATION_LEAD_MINUTES} minutes before pickup.`}
+          </p>
+        )}
+        {isRider && active && !sharesLocation(ride) && (
+          <p className="flex gap-3 text-secondary"><Icon name="location_disabled" />Your location is shared from {LOCATION_LEAD_MINUTES} minutes before pickup.</p>
+        )}
+        {isRider && sharesLocation(ride) && (
           <p className={`flex gap-3 font-body-sm ${gps.error ? "text-error" : "text-secondary"}`} role="status">
             <Icon name={gps.status === "tracking" ? "my_location" : "location_disabled"} />
             {gps.error ?? (gps.status === "tracking" ? "Sharing live location with the passenger" : "Starting live location…")}
@@ -356,17 +386,36 @@ export function RideDetails({ id }: { id: string }) {
         <RideReceipt ride={ride} passengerName={passenger?.full_name ?? null} riderName={rider?.full_name ?? null} />
       )}
 
+      <section className="card-surface p-5 font-body-sm" aria-label="Booking history">
+        <h2 className="font-label-lg mb-2">History</h2>
+        <ol className="flex flex-col gap-1.5">
+          {history.map((item) => (
+            <li key={`${item.at}:${item.text}`} className="flex justify-between gap-3">
+              <span>{item.text}</span>
+              <span className="shrink-0 text-tertiary">{formatWhen(item.at)}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-2 text-tertiary">Booking #{ride.id.slice(0, 8)}</p>
+      </section>
+
+      <a href={`mailto:${SHERIDES_CONTACT_EMAIL}?subject=${encodeURIComponent(`SheRides booking ${ride.id.slice(0, 8)}`)}`} className="btn btn-secondary w-full">
+        <Icon name="support_agent" /> Contact SheRides support
+      </a>
+
       {(ride.status === "requested" || ride.status === "accepted") && (isPassenger || isRider) && (
         <button
           type="button"
           disabled={busy}
           onClick={async () => {
+            if (!confirmCancel) return setConfirmCancel(true);
+            setConfirmCancel(false);
             const ok = await call("go_cancel_ride", { p_ride_id: ride.id, p_reason: isRider ? "Rider backed out" : "Passenger cancelled" });
             if (ok && isRider) router.push("/?flow=partner");
           }}
           className="btn btn-danger w-full"
         >
-          {isRider ? "Can't make it — release this ride" : "Cancel ride"}
+          {confirmCancel ? "Tap again to confirm" : isRider ? "Can't make it — release this ride" : "Cancel ride"}
         </button>
       )}
 

@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "npx --yes tsx --test lib/birthday.test.ts lib/geolocation.test.ts lib/notifications.test.ts lib/notification-sound.test.ts lib/camera-capture.test.ts lib/go-application.test.ts lib/go-fare.test.ts lib/ride-extras.test.ts lib/inbox-filter.test.ts lib/approval.test.ts lib/brand-contrast.test.ts lib/places.test.ts lib/otp-store.test.ts",
+    "test": "npx --yes tsx --test lib/birthday.test.ts lib/geolocation.test.ts lib/notifications.test.ts lib/notification-sound.test.ts lib/camera-capture.test.ts lib/go-application.test.ts lib/go-fare.test.ts lib/ride-extras.test.ts lib/inbox-filter.test.ts lib/approval.test.ts lib/brand-contrast.test.ts lib/places.test.ts lib/otp-store.test.ts lib/booking-rules.test.ts",
+    "test:db": "node --test tests/db/pilot-flow.test.mjs",
     "audit:prod": "npm audit --omit=dev",
     "check": "npm run lint && npm run typecheck && npm run build && npm run audit:prod"
   },
@@ -26,6 +27,7 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@playwright/test": "^1.56.1",
     "@types/leaflet": "^1.9.22",
     "@types/node": "22.19.11",
