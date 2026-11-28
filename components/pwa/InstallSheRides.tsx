@@ -1,46 +1,22 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
 import { brandAssetPath } from "@/lib/brand-assets";
+import { installContext, type InstallContext } from "@/lib/install-context";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-type Device = "android" | "ios" | "desktop";
+type PromptWindow = Window & { __sheridesBIP?: BeforeInstallPromptEvent };
 
+// The QR code encodes SHARE_URL. Change both together.
 const SHARE_URL = "https://sherides.online/install";
-const CHROME_INTENT =
-  "intent://sherides.online/install#Intent;scheme=https;package=com.android.chrome;" +
-  "S.browser_fallback_url=https%3A%2F%2Fsherides.online%2Finstall;end";
-const ANY_BROWSER_INTENT = "intent://sherides.online/install#Intent;scheme=https;action=android.intent.action.VIEW;end";
-
-function detect() {
-  const ua = navigator.userAgent || "";
-  const touchMac = (navigator.maxTouchPoints || 0) > 1 && /Macintosh|Mac OS X/i.test(ua);
-  const device: Device = /iPhone|iPad|iPod/i.test(ua) || touchMac ? "ios" : /Android/i.test(ua) ? "android" : "desktop";
-  const inApp = /FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|WhatsApp|Line\/|Snapchat|musical_ly|Bytedance|TikTok|imo/i.test(ua);
-  const iosSafari = device === "ios" && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA/i.test(ua) && !inApp;
-  const brand =
-    /SamsungBrowser/i.test(ua) ? "Samsung Internet"
-    : /MiuiBrowser|XiaoMi/i.test(ua) ? "Mi Browser"
-    : /VivoBrowser/i.test(ua) ? "Vivo Browser"
-    : /HeyTapBrowser|OppoBrowser/i.test(ua) ? "Oppo Browser"
-    : /UCBrowser/i.test(ua) ? "UC Browser"
-    : /OPR|Opera/i.test(ua) ? "Opera"
-    : /Firefox/i.test(ua) ? "Firefox"
-    : /EdgA|Edg\//i.test(ua) ? "Edge"
-    : /Chrome/i.test(ua) ? "Chrome"
-    : "browser";
-  const standalone =
-    window.matchMedia("(display-mode: standalone)").matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
-  return { device, inApp, iosSafari, brand, standalone };
-}
+const SITE_URL = "https://sherides.online/";
 
 function Step({ n, children }: { n: number; children: React.ReactNode }) {
   return (
@@ -52,17 +28,28 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
 }
 
 export function InstallSheRides() {
-  const [info, setInfo] = useState<ReturnType<typeof detect> | null>(null);
+  // null until the page runs in the browser; the server copy then stays useful without JavaScript.
+  const [context, setContext] = useState<InstallContext | null>(null);
+  const [standalone, setStandalone] = useState(false);
   const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [waited, setWaited] = useState(false);
+  const [installing, setInstalling] = useState(false);
   const [installed, setInstalled] = useState(false);
+  const [canShare, setCanShare] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const manualRef = useRef<HTMLDivElement>(null);
+  const stepsRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    setInfo(detect());
-    const queued = (window as Window & { __sheridesBIP?: BeforeInstallPromptEvent }).__sheridesBIP;
+    const matches = (query: string) => Boolean(window.matchMedia?.(query).matches);
+    setContext(installContext({
+      userAgent: navigator.userAgent || "",
+      maxTouchPoints: navigator.maxTouchPoints || 0,
+      touchOnly: matches("(hover: none) and (pointer: coarse)"),
+    }));
+    setStandalone(matches("(display-mode: standalone)") || Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
+    setCanShare(typeof navigator.share === "function");
+    // The root layout keeps a prompt that fired before this component was ready.
+    const queued = (window as PromptWindow).__sheridesBIP;
     if (queued) setPrompt(queued);
     const onPrompt = (event: Event) => {
       event.preventDefault();
@@ -74,41 +61,30 @@ export function InstallSheRides() {
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
-    const timer = window.setTimeout(() => setWaited(true), 2500);
     return () => {
       window.removeEventListener("beforeinstallprompt", onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
-      window.clearTimeout(timer);
     };
   }, []);
 
   async function install() {
-    if (!prompt) {
-      manualRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
+    if (!prompt) return;
+    // A prompt event can only be used once.
+    const holder = window as PromptWindow;
+    if (holder.__sheridesBIP === prompt) delete holder.__sheridesBIP;
+    setInstalling(true);
+    setNote(null);
     try {
       await prompt.prompt();
       const choice = await prompt.userChoice;
       if (choice.outcome === "accepted") setInstalled(true);
-      else setNote("Install বাতিল হয়েছে। আবার চাপলে আবার জিজ্ঞেস করবে।");
+      else setNote("Install বাতিল হয়েছে। SheRides ব্রাউজারেই চলবে। পরে মেনু থেকে আবার চেষ্টা করতে পারবেন।");
     } catch {
-      setNote("ফোন install-এর বক্স খুলতে পারেনি। নিচের ধাপগুলো দেখে menu থেকে install করুন।");
+      setNote("Install-এর বক্স খোলেনি। নিচের ধাপ দেখুন, অথবা ব্রাউজারেই SheRides চালান।");
+    } finally {
+      setPrompt(null);
+      setInstalling(false);
     }
-    setPrompt(null);
-  }
-
-  async function share() {
-    const data = { title: "SheRides", text: "SheRides — নারীদের জন্য নারীদের রাইড। ফোনে install করুন:", url: SHARE_URL };
-    try {
-      if (navigator.share) {
-        await navigator.share(data);
-        return;
-      }
-    } catch {
-      return;
-    }
-    await copy();
   }
 
   async function copy() {
@@ -117,138 +93,114 @@ export function InstallSheRides() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
-      setNote(`লিংকটি কপি করুন: ${SHARE_URL}`);
+      setNote(`কপি করা গেল না। লিংকটি চেপে ধরে কপি করুন: ${SHARE_URL}`);
     }
   }
 
-  const ready = info !== null;
-  const android = info?.device === "android";
-  const ios = info?.device === "ios";
-  const desktop = info?.device === "desktop";
-  const canPrompt = Boolean(prompt) && !installed;
+  async function share() {
+    try {
+      await navigator.share({ title: "SheRides", text: "SheRides — নারীদের জন্য নারীদের রাইড", url: SHARE_URL });
+    } catch (error) {
+      // Closing the share sheet is not a failure.
+      if ((error as Error)?.name !== "AbortError") await copy();
+    }
+  }
+
+  const done = standalone || installed;
+  const desktop = context?.platform === "desktop";
+  const ios = context?.platform === "ios";
+  const inApp = Boolean(context?.inApp);
+  const canPrompt = Boolean(prompt) && !done;
+  const showSteps = !done && !canPrompt && !installing && !inApp && !desktop;
 
   return (
     <main className="public-app install-page">
-      <div className="public-panel install-panel">
+      <div className={`public-panel install-panel ${desktop ? "install-panel-desktop" : ""}`}>
         <div className="install-hero">
-          <span className="public-hero-arch" aria-hidden="true" />
-          <span className="public-hero-dot public-hero-dot-pink" aria-hidden="true" />
-          <span className="public-hero-dot public-hero-dot-aqua" aria-hidden="true" />
-          <Logo variant="lockup" tone="light" height={170} priority className="public-hero-logo" />
+          <Logo variant="lockup" tone="light" height={120} priority />
         </div>
 
-        <h1 className="install-title">SheRides ফোনে install করুন</h1>
-        <p className="install-sub">Install SheRides on any phone — Samsung, Xiaomi, Vivo, Oppo, Realme, Walton, iPhone. Play Store লাগবে না, জায়গাও প্রায় লাগে না।</p>
-        <p className="install-note"><b>Install করার পর</b> SheRides app খুলে একবার Sign up করুন। এরপর আর কখনো sign in লাগবে না।</p>
+        <h1 className="install-title">SheRides ফোনে রাখুন</h1>
+        <p className="install-sub">হোম স্ক্রিনে যোগ করুন, অথবা এখনই ব্রাউজারে ব্যবহার করুন। Play Store লাগবে না।</p>
 
-        {!ready ? (
-          <div className="skeleton h-16 rounded-full" />
-        ) : info.standalone || installed ? (
+        {done && (
           <section className="install-card install-done" role="status">
             <Icon name="check_circle" size={28} filled />
-            <div>
-              <p className="font-bold">SheRides install হয়ে গেছে 🎉</p>
-              <p className="text-sm">হোম স্ক্রিনে SheRides আইকন খুঁজুন।</p>
-            </div>
-            <Link href="/" className="public-action public-violet w-full mt-2">SheRides খুলুন</Link>
+            <p className="font-bold">{installed ? "SheRides install হয়ে গেছে। হোম স্ক্রিনে আইকন খুঁজুন।" : "আপনি SheRides অ্যাপের ভেতরেই আছেন।"}</p>
           </section>
-        ) : info.inApp ? (
-          <section className="install-card install-warn" role="alert">
-            <p className="font-bold text-base">Facebook / Messenger / WhatsApp-এর ভেতর থেকে install হয় না</p>
-            {android ? (
-              <>
-                <p className="text-sm mt-1">নিচের বাটনে চাপুন, Chrome-এ খুলবে। তারপর <b>Install SheRides</b> চাপুন।</p>
-                <a href={CHROME_INTENT} className="public-action public-mint w-full mt-3"><Icon name="open_in_new" size={20} /> Chrome-এ খুলুন</a>
-                <a href={ANY_BROWSER_INTENT} className="install-link mt-2">অন্য browser-এ খুলুন</a>
-              </>
-            ) : (
-              <ol className="install-steps mt-2">
-                <Step n={1}>উপরে ডানদিকে <b>⋯</b> (তিন ডট) চাপুন</Step>
-                <Step n={2}><b>Open in Safari</b> / <b>Open in browser</b> চাপুন</Step>
-                <Step n={3}>Safari-তে খুললে নিচের iPhone ধাপগুলো করুন</Step>
-              </ol>
-            )}
-            <button type="button" onClick={() => void copy()} className="public-action public-light w-full mt-3">
-              <Icon name={copied ? "check" : "content_copy"} size={20} /> {copied ? "লিংক কপি হয়েছে" : "লিংক কপি করুন"}
-            </button>
-          </section>
-        ) : (
-          <>
-            {(android || (desktop && canPrompt)) && (
-              <button type="button" onClick={() => void install()} className="public-action public-mint install-main">
-                <span className="public-action-icon public-icon-mint"><Icon name="install_mobile" size={22} /></span>
-                {canPrompt ? "Install SheRides" : android && !waited ? "প্রস্তুত হচ্ছে…" : "কীভাবে install করবেন"}
-              </button>
-            )}
-
-            {ios && (
-              <section className="install-card">
-                <p className="install-card-title"><Icon name="phone_iphone" size={20} /> iPhone-এ install</p>
-                {!info.iosSafari && (
-                  <p className="install-note">
-                    এই পেজটি <b>Safari</b>-তে খুলুন (লিংক কপি করে Safari-তে পেস্ট করুন)। নতুন iPhone-এ Chrome-এর Share বাটন থেকেও হয়।
-                  </p>
-                )}
-                <ol className="install-steps">
-                  <Step n={1}>নিচে মাঝখানের <b>Share</b> বাটন <span className="install-key"><Icon name="ios_share" size={16} /></span> চাপুন</Step>
-                  <Step n={2}>একটু নিচে স্ক্রল করে <b>Add to Home Screen</b> <span className="install-key"><Icon name="add_box" size={16} /></span> চাপুন</Step>
-                  <Step n={3}>উপরে ডানদিকে <b>Add</b> চাপুন। হোম স্ক্রিনে SheRides চলে আসবে।</Step>
-                </ol>
-                {!info.iosSafari && (
-                  <button type="button" onClick={() => void copy()} className="public-action public-light w-full mt-3">
-                    <Icon name={copied ? "check" : "content_copy"} size={20} /> {copied ? "লিংক কপি হয়েছে" : "লিংক কপি করুন"}
-                  </button>
-                )}
-              </section>
-            )}
-
-            {android && waited && !canPrompt && (
-              <div ref={manualRef} className="install-card">
-                <p className="install-card-title"><Icon name="android" size={20} /> Android-এ install ({info.brand})</p>
-                {info.brand !== "Chrome" && info.brand !== "Samsung Internet" && info.brand !== "Edge" && (
-                  <>
-                    <p className="install-note">সবচেয়ে সহজ: Chrome-এ খুলে <b>Install SheRides</b> চাপুন।</p>
-                    <a href={CHROME_INTENT} className="public-action public-violet w-full mb-3"><Icon name="open_in_new" size={20} /> Chrome-এ খুলুন</a>
-                  </>
-                )}
-                <ol className="install-steps">
-                  {info.brand === "Samsung Internet" ? (
-                    <>
-                      <Step n={1}>নিচে ডানদিকে <b>≡</b> menu চাপুন</Step>
-                      <Step n={2}><b>Add page to</b> → <b>Home screen</b> চাপুন</Step>
-                    </>
-                  ) : (
-                    <>
-                      <Step n={1}>উপরে ডানদিকে <b>⋮</b> (তিন ডট) চাপুন</Step>
-                      <Step n={2}><b>Install app</b> অথবা <b>Add to Home screen</b> চাপুন</Step>
-                    </>
-                  )}
-                  <Step n={3}><b>Install</b> / <b>Add</b> চাপুন। হোম স্ক্রিনে SheRides আইকন চলে আসবে।</Step>
-                </ol>
-              </div>
-            )}
-
-            {desktop && (
-              <section className="install-card install-qr">
-                <Image src={`${brandAssetPath}/install-qr.png`} alt="QR code for sherides.online/install" width={148} height={148} />
-                <div>
-                  <p className="install-card-title">ফোনে install করতে স্ক্যান করুন</p>
-                  <p className="install-note">ফোনের ক্যামেরা দিয়ে QR কোডটি স্ক্যান করুন, অথবা লিংকটি ফোনে পাঠান।</p>
-                  <p className="install-url">sherides.online/install</p>
-                </div>
-              </section>
-            )}
-          </>
         )}
 
-        {note && <p className="install-note mt-3" role="status">{note}</p>}
+        {(canPrompt || installing) && (
+          <button type="button" onClick={() => void install()} disabled={installing} className="public-action public-mint install-main">
+            <span className="public-action-icon public-icon-mint"><Icon name="install_mobile" size={22} /></span>
+            {installing ? "Install চালু হচ্ছে…" : "Install SheRides"}
+          </button>
+        )}
+
+        {/* Always present, in every state: using SheRides never depends on installing it. */}
+        <a href={SITE_URL} className="public-action public-violet w-full install-browser">ব্রাউজারে SheRides চালান</a>
+
+        {note && <p className="install-note" role="status">{note}</p>}
+
+        {!done && inApp && !canPrompt && (
+          <section className="install-card install-warn">
+            <p className="font-bold">এই অ্যাপের ভেতর থেকে install নাও হতে পারে</p>
+            <ol className="install-steps">
+              <Step n={1}>নিচের <b>লিংক কপি করুন</b> চাপুন</Step>
+              <Step n={2}>ফোনের সাধারণ ব্রাউজার খুলে ঠিকানার ঘরে লিংকটি পেস্ট করুন। অথবা এই স্ক্রিনের <b>⋮</b> / <b>⋯</b> মেনুতে <b>Open in browser</b> থাকলে সেটি চাপুন</Step>
+              <Step n={3}>ব্রাউজারে খোলার পর সেখানকার ধাপ অনুযায়ী install করুন</Step>
+            </ol>
+          </section>
+        )}
+
+        {showSteps && (
+          <section className="install-card" ref={stepsRef}>
+            {ios ? (
+              <>
+                <p className="install-card-title"><Icon name="phone_iphone" size={20} /> iPhone / iPad</p>
+                {!context?.iosSafari && <p className="install-note">অপশনটি না পেলে লিংক কপি করে <b>Safari</b>-তে খুলুন।</p>}
+                <ol className="install-steps">
+                  <Step n={1}><b>Share</b> বাটন <span className="install-key"><Icon name="ios_share" size={16} /></span> চাপুন</Step>
+                  <Step n={2}>স্ক্রল করে <b>Add to Home Screen</b> <span className="install-key"><Icon name="add_box" size={16} /></span> চাপুন</Step>
+                  <Step n={3}><b>Add</b> চাপুন</Step>
+                </ol>
+              </>
+            ) : (
+              <>
+                <p className="install-card-title"><Icon name="add_box" size={20} /> হোম স্ক্রিনে যোগ করবেন যেভাবে</p>
+                <ol className="install-steps">
+                  <Step n={1}>ব্রাউজারের মেনু খুলুন (<b>⋮</b> বা <b>≡</b>, উপরে অথবা নিচে)</Step>
+                  <Step n={2}><b>Install app</b> অথবা <b>Add to Home screen</b> চাপুন</Step>
+                  <Step n={3}><b>Install</b> / <b>Add</b> চাপুন</Step>
+                </ol>
+                <p className="install-note">মেনুতে এই অপশন না থাকলে সমস্যা নেই — উপরের বাটনে ব্রাউজারেই SheRides চালান।</p>
+              </>
+            )}
+          </section>
+        )}
+
+        {desktop && (
+          <section className="install-card install-qr">
+            {/* Served as supplied (unoptimized), so the pattern is not recompressed. */}
+            <Image src={`${brandAssetPath}/SheRides-Mobile-QR.png`} alt="QR code: sherides.online/install" width={280} height={326} unoptimized />
+            <div>
+              <p className="install-card-title">ফোনের ক্যামেরা দিয়ে স্ক্যান করুন</p>
+              <p className="install-note">অথবা লিংকটি খুলুন:</p>
+              <a className="install-url" href={SHARE_URL}>sherides.online/install</a>
+            </div>
+          </section>
+        )}
 
         <div className="install-share">
-          <button type="button" onClick={() => void share()} className="public-action public-violet w-full">
-            <span className="public-action-icon public-icon-violet"><Icon name="share" size={20} /></span>
-            অন্যকে SheRides পাঠান
+          {!desktop && <a className="install-url" href={SHARE_URL}>sherides.online/install</a>}
+          <button type="button" onClick={() => void copy()} className="public-action public-light w-full">
+            <Icon name={copied ? "check" : "content_copy"} size={20} /> {copied ? "লিংক কপি হয়েছে" : "লিংক কপি করুন"}
           </button>
-          <Link href="/" className="install-link">Install না করে browser-এ চালান →</Link>
+          {canShare && (
+            <button type="button" onClick={() => void share()} className="public-action public-light w-full">
+              <Icon name="share" size={20} /> লিংক শেয়ার করুন
+            </button>
+          )}
         </div>
       </div>
     </main>
