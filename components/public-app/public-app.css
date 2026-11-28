@@ -216,9 +216,7 @@
 /* ---------- Install page ---------- */
 .install-page { display: grid; place-items: start center; }
 .install-panel { display: grid; gap: 14px; }
-.install-hero { position: relative; display: grid; place-items: center; min-height: 220px; overflow: hidden; border-radius: 26px;
-  background: radial-gradient(70% 55% at 50% 0%, #c6a6ff 0, transparent 70%), linear-gradient(170deg, #a47cf7, #7a4bfd 60%, #6a3cf0);
-  box-shadow: 0 22px 40px -14px #7a4bfd88, inset 0 1px 0 #ffffff66; }
+.install-hero { display: grid; justify-items: center; }
 .install-title { font-size: 1.5rem; line-height: 1.25; font-weight: 800; color: var(--sr-ink); }
 .install-sub { margin-top: -6px; color: var(--sr-muted); font-size: 0.92rem; }
 .install-main { width: 100%; min-height: 64px; font-size: 1.15rem; }
@@ -237,11 +235,13 @@
 .install-key { display: inline-grid; place-items: center; width: 24px; height: 24px; margin: 0 2px; vertical-align: middle; border-radius: 7px;
   color: #2f6fe4; background: #eef3ff; box-shadow: inset 0 0 0 1px #d5e1ff; }
 .install-link { display: block; text-align: center; font-size: 0.9rem; font-weight: 700; color: var(--sr-violet-text); text-decoration: underline; text-underline-offset: 3px; }
-.install-qr { grid-template-columns: auto 1fr; align-items: center; gap: 16px; }
-.install-qr img { border-radius: 16px; box-shadow: inset 0 0 0 1px var(--sr-line); }
-.install-url { margin-top: 6px; font-weight: 800; color: var(--sr-violet-text); }
+.install-panel-desktop { width: min(100%, 40rem); }
+.install-qr { grid-template-columns: auto 1fr; align-items: center; gap: 16px; background: #fff; }
+.install-qr img { width: 280px; height: auto; }
+.install-url { display: block; padding: 8px 0; text-align: center; font-weight: 800; color: var(--sr-violet-text); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.install-qr .install-url { text-align: left; }
 .install-share { display: grid; gap: 10px; margin-top: 4px; padding-top: 14px; border-top: 1px dashed var(--sr-line); }
-@media (max-width: 380px) { .install-qr { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+@media (max-width: 600px) { .install-qr { grid-template-columns: 1fr; justify-items: center; text-align: center; } .install-qr .install-url { text-align: center; } }
 
 /* ---------- Admin / moderator panel (modern light) ---------- */
 .admin-app {
