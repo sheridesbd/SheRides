@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PushToggle } from "@/components/notifications/PushToggle";
 import { Icon } from "@/components/ui/Icon";
 import { useInboxNotifications } from "@/lib/notifications";
 
@@ -18,6 +19,7 @@ export function MemberNav({ flow, view }: { flow: "ride" | "partner"; view?: "bo
     { href: "/places", label: "Places", icon: "bookmark", on: false },
   ];
   return (
+    <div className="flex flex-col gap-2">
     <nav aria-label="Your SheRides" className="flex flex-wrap gap-2">
       {links.map((link) => (
         <Link
@@ -33,5 +35,7 @@ export function MemberNav({ flow, view }: { flow: "ride" | "partner"; view?: "bo
         </Link>
       ))}
     </nav>
+    <PushToggle />
+    </div>
   );
 }

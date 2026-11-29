@@ -11,8 +11,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "npx --yes tsx --test lib/birthday.test.ts lib/geolocation.test.ts lib/notifications.test.ts lib/notification-sound.test.ts lib/camera-capture.test.ts lib/go-application.test.ts lib/go-fare.test.ts lib/ride-extras.test.ts lib/inbox-filter.test.ts lib/approval.test.ts lib/brand-contrast.test.ts lib/places.test.ts lib/otp-store.test.ts lib/booking-rules.test.ts",
-    "test:db": "node --test tests/db/pilot-flow.test.mjs",
+    "test": "npx --yes tsx --test lib/birthday.test.ts lib/geolocation.test.ts lib/notifications.test.ts lib/notification-sound.test.ts lib/camera-capture.test.ts lib/go-application.test.ts lib/go-fare.test.ts lib/ride-extras.test.ts lib/inbox-filter.test.ts lib/approval.test.ts lib/brand-contrast.test.ts lib/places.test.ts lib/otp-store.test.ts lib/booking-rules.test.ts lib/push.test.ts",
+    "test:db": "node --test tests/db/pilot-flow.test.mjs tests/db/notifications.test.mjs",
     "audit:prod": "npm audit --omit=dev",
     "check": "npm run lint && npm run typecheck && npm run build && npm run audit:prod"
   },
@@ -24,7 +24,8 @@
     "maplibre-gl": "6.19.0",
     "next": "16.4.5",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "web-push": "3.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
@@ -33,6 +34,7 @@
     "@types/node": "22.19.11",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.5",
+    "@types/web-push": "3.6.4",
     "autoprefixer": "10.5.4",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.5",

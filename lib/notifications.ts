@@ -79,19 +79,26 @@ export function useInboxNotifications() {
   const userId = user?.id ?? null;
   const [items, setItems] = useState<InboxNotification[]>([]);
   const [loading, setLoading] = useState(true);
+  // Whose list `items` is; stays null until one load for her has succeeded.
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const supabase = createClient();
     if (!supabase || !userId) {
       setItems([]);
+      setLoadedFor(null);
       setLoading(false);
       return;
     }
     try {
       const { items: next, error: loadError } = await fetchInboxNotifications(supabase, userId);
       setError(loadError);
-      setItems(next);
+      // A failed refresh (offline) keeps what is already on screen.
+      if (!loadError) {
+        setItems(next);
+        setLoadedFor(userId);
+      }
     } catch {
       setError("Could not load notifications.");
     } finally {
@@ -165,5 +172,5 @@ export function useInboxNotifications() {
 
   const unread = items.reduce((sum, item) => sum + (item.unread ? 1 : 0), 0);
 
-  return { items, unread, loading, error, refresh, markRead, markAllRead };
+  return { items, unread, loading, error, loadedFor, refresh, markRead, markAllRead };
 }

@@ -10,6 +10,7 @@ const RIDE_KINDS = new Set([
   "go_low_rating",
   "go_review",
   "go_message",
+  "go_unassigned",
   "birthday",
   "partner_review",
   "membership_review",
