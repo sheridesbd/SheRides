@@ -1,5 +1,5 @@
-import { GoAdminBoard, type AdminGoApplication, type AdminGoRide, type AdminPartnerLead } from "@/components/admin/GoAdminBoard";
-import { BackLink } from "@/components/ui/BackLink";
+import { GoAdminBoard, type AdminGoApplication, type AdminGoRide, type AdminWaitingMember } from "@/components/admin/GoAdminBoard";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaff } from "@/lib/supabase/require-admin";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ const DOC_LABEL: Record<(typeof DOC_FIELDS)[number], string> = {
 export default async function AdminGoPage() {
   const { supabase } = await requireStaff();
 
-  const [{ data: appRows, error: appError }, { data: rideRows, error: rideError }, queueResult, captainResult, partnerResult] = await Promise.all([
+  const [{ data: appRows, error: appError }, { data: rideRows, error: rideError }, queueResult, captainResult] = await Promise.all([
     supabase
       .from("go_applications")
       .select("*, profile:profiles!go_applications_user_id_fkey(full_name, username, avatar_url)")
@@ -34,11 +34,6 @@ export default async function AdminGoPage() {
       .select("id, kind, fare, hire_hours, pickup_text, drop_text, scheduled_at, passenger:profiles!go_rides_passenger_id_fkey(full_name)")
       .eq("status", "requested").is("rider_id", null).order("created_at", { ascending: true }),
     supabase.from("go_applications").select("user_id, full_name").eq("role", "rider").eq("status", "approved").order("full_name"),
-    supabase
-      .from("partner_applications")
-      .select("id, full_name, phone, area, vehicle_type, commitment, note, created_at, status, admin_notes")
-      .order("created_at", { ascending: false })
-      .limit(200),
   ]);
 
   // Sign every private document link in ONE storage call (was one network call per photo).
@@ -89,14 +84,10 @@ export default async function AdminGoPage() {
   });
 
   const setupMissing = Boolean(appError || rideError);
+  const members = await loadWaitingMembers();
 
   return (
     <div>
-      <BackLink href="/admin" label="Dashboard" className="mb-3" />
-      <h1 className="font-headline-xl text-headline-xl mb-2">Approvals</h1>
-      <p className="font-body-lg text-secondary mb-8">
-        Passengers waiting to book, captains waiting to ride, and partner leads. Approve or reject each one here. Reject needs a reason, and the member is notified in the app.
-      </p>
       {setupMissing ? (
         <p className="card-surface p-6 font-body-sm text-error">
           Ride booking database tables are not installed yet. Run the ride booking SQL in Supabase first.
@@ -105,16 +96,44 @@ export default async function AdminGoPage() {
       ) : (
         <GoAdminBoard
           applications={applications}
+          members={members}
           rides={rides}
           queue={(queueResult.data ?? []).map((ride) => ({
             ...ride, passenger: (Array.isArray(ride.passenger) ? ride.passenger[0] : ride.passenger)?.full_name,
           }))}
           captains={captainResult.data ?? []}
           assignmentError={queueResult.error?.message ?? captainResult.error?.message ?? null}
-          partners={(partnerResult.data ?? []) as AdminPartnerLead[]}
-          partnerNote={partnerResult.error ? partnerResult.error.message : null}
         />
       )}
     </div>
   );
+}
+
+/** New sign-ups whose membership is not approved yet (rejected ones are hidden). */
+async function loadWaitingMembers(): Promise<AdminWaitingMember[]> {
+  const admin = createAdminClient();
+  if (!admin) return [];
+  const { data: rows } = await admin
+    .from("profiles")
+    .select("id, full_name, created_at, role")
+    .eq("verified", false)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  const waiting = (rows ?? []).filter((row) => row.role !== "admin" && row.role !== "moderator");
+  if (!waiting.length) return [];
+  const ids = waiting.map((row) => row.id as string);
+  const [{ data: phones }, { data: rejected }] = await Promise.all([
+    admin.from("member_phones").select("user_id, phone").in("user_id", ids),
+    admin.from("notifications").select("user_id").eq("kind", "member_review").like("body", "did not approve%").in("user_id", ids),
+  ]);
+  const phoneOf = new Map((phones ?? []).map((row) => [row.user_id as string, row.phone as string]));
+  const rejectedIds = new Set((rejected ?? []).map((row) => row.user_id as string));
+  return waiting
+    .filter((row) => !rejectedIds.has(row.id as string))
+    .map((row) => ({
+      id: row.id as string,
+      full_name: (row.full_name as string) || "New member",
+      phone: phoneOf.get(row.id as string) ?? null,
+      created_at: row.created_at as string,
+    }));
 }

@@ -7,10 +7,9 @@ import { Logo } from "@/components/ui/Logo";
 import "@/components/public-app/public-app.css";
 
 const nav = [
-  { href: "/admin/go", label: "Approvals", short: "Approvals", icon: "fact_check", moderator: true },
+  { href: "/admin/go", label: "Riders", short: "Riders", icon: "sports_motorsports", moderator: true },
   { href: "/admin/places", label: "Places", short: "Places", icon: "add_location_alt", moderator: true },
   { href: "/admin", label: "Dashboard", short: "Home", icon: "dashboard", exact: true },
-  { href: "/admin/verifications", label: "New Joins", short: "Joins", icon: "verified_user" },
   { href: "/admin/users", label: "Accounts", short: "Accounts", icon: "group" },
   { href: "/admin/user-details", label: "Contacts", short: "Contacts", icon: "badge" },
 ];
@@ -19,19 +18,17 @@ export function AdminShell({
   children,
   adminName,
   role = "admin",
-  pendingCount = 0,
   queueCount = 0,
 }: {
   children: React.ReactNode;
   adminName?: string;
   role?: "admin" | "moderator";
-  pendingCount?: number;
   queueCount?: number;
 }) {
   const pathname = usePathname();
   const items = role === "moderator" ? nav.filter((item) => "moderator" in item) : nav;
   const isMod = role === "moderator";
-  const count = (href: string) => (href === "/admin/go" ? queueCount : href === "/admin/verifications" ? pendingCount : 0);
+  const count = (href: string) => (href === "/admin/go" ? queueCount : 0);
   const active = (item: (typeof nav)[number]) => (item.exact ? pathname === item.href : pathname.startsWith(item.href));
   const label = isMod ? "Moderator" : "Main admin";
 
