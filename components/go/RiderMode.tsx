@@ -1,5 +1,6 @@
 "use client";
 
+import { useFocusRide } from "@/lib/useFocusRide";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -58,6 +59,8 @@ export function RiderMode() {
     setMine((mineResult.data ?? []) as RideWithPassenger[]);
     if (stateResult.data) setOnline(Boolean(stateResult.data.is_online));
   }, [user]);
+
+  useFocusRide(open);
 
   useEffect(() => {
     void load();
@@ -172,7 +175,7 @@ export function RiderMode() {
         ) : (
           <div className="mb-6 flex flex-col gap-3">
             {open.filter((ride) => ride.kind === "scheduled").map((ride) => (
-              <article key={ride.id} className="card-surface flex flex-col gap-2 border border-[#FFB804]/30 p-4">
+              <article key={ride.id} data-ride={ride.id} className="card-surface flex flex-col gap-2 border border-[#FFB804]/30 p-4">
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#FFB804]">{formatWhen(ride.scheduled_at)}</p>
                 <p className="text-xs font-bold text-[#a82144]">Accept within {acceptMinutesLeft(ride)} min</p>
                 <p className="font-label-lg">{ride.passenger?.full_name ?? "Passenger"} · {formatTaka(ride.fare)}</p>
@@ -194,7 +197,7 @@ export function RiderMode() {
             {open.filter((ride) => ride.kind !== "scheduled").map((ride) => {
               const away = me && ride.pickup_lat != null && ride.pickup_lng != null ? roadKm(me, { lat: ride.pickup_lat, lng: ride.pickup_lng }) : null;
               return (
-                <article key={ride.id} className="card-surface p-5 flex flex-col gap-3">
+                <article key={ride.id} data-ride={ride.id} className="card-surface p-5 flex flex-col gap-3">
                   <div className="flex items-center gap-3">
                     <span className="avatar-ring w-11 h-11 rounded-full overflow-hidden shrink-0">
                       <Avatar src={ride.passenger?.avatar_url} alt={ride.passenger?.full_name ?? "Passenger"} size={44} className="w-full h-full" />

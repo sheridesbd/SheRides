@@ -1,5 +1,6 @@
 "use client";
 
+import { disablePush } from "./push";
 import {
   createContext,
   useCallback,
@@ -158,7 +159,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return {};
     },
     async signOut() {
-      setUser(null); const supabase = createClient(); if (supabase) await supabase.auth.signOut();
+      setUser(null);
+      await disablePush().catch(() => undefined);
+      const supabase = createClient(); if (supabase) await supabase.auth.signOut();
       if (typeof window !== "undefined") window.location.assign("/login");
     },
   }), [user, loading, mapUser]);

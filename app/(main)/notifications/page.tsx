@@ -1,5 +1,6 @@
 "use client";
 
+import { PushToggle } from "@/components/notifications/PushToggle";
 import { BackLink } from "@/components/ui/BackLink";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NotificationRow } from "@/components/layout/NotificationsBell";
@@ -19,6 +20,7 @@ export default function NotificationsPage() {
           </button>
         ) : null}
       </div>
+      <div className="mb-4"><PushToggle /></div>
       {loading ? <p className="font-body-sm text-tertiary">Loading notifications…</p> : null}
       {error ? (
         <p className="font-body-sm text-error" role="alert">

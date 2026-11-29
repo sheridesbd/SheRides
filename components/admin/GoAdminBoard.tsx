@@ -1,5 +1,7 @@
 "use client";
 
+import { PushToggle } from "@/components/notifications/PushToggle";
+import { useFocusRide } from "@/lib/useFocusRide";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, reviewGoApplication, reviewPartnerApplication } from "@/app/admin/go/actions";
@@ -334,7 +336,7 @@ function RideAssignment({ ride, captains }: { ride: QueuedRide; captains: Approv
     setFareMsg(result.error ?? "Fare saved. The passenger is notified.");
   }
   return (
-    <form className={`card-surface flex flex-wrap items-end gap-3 p-4 ${hire ? "border-2 border-[#ffa95c]" : ""}`} onSubmit={async (event) => {
+    <form data-ride={ride.id} className={`card-surface flex flex-wrap items-end gap-3 p-4 ${hire ? "border-2 border-[#ffa95c]" : ""}`} onSubmit={async (event) => {
       event.preventDefault();
       setBusy(true);
       setError(undefined);
@@ -437,6 +439,8 @@ export function GoAdminBoard({
   const withRiders = queue.filter((ride) => openToRiders(asRequest(ride)));
   const toAssign = queue.filter((ride) => !openToRiders(asRequest(ride)));
 
+  useFocusRide(toAssign.length);
+
   // Reload every minute so bookings move into Assign Rider without a manual refresh.
   useEffect(() => {
     const timer = window.setInterval(() => router.refresh(), 60000);
@@ -445,6 +449,7 @@ export function GoAdminBoard({
 
   return (
     <div className="flex flex-col gap-8">
+      <PushToggle />
       <nav aria-label="Sections on this page" className="flex flex-wrap gap-2">
         {[
           ["#captains", `Rider approvals (${pendingRiders.length})`],
