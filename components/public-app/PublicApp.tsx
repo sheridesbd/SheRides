@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { PassengerStart, RiderStart } from "@/components/auth/DeviceStart";
 import { ApplyForm } from "@/components/go/ApplyForm";
 import { GoHub } from "@/components/go/GoHub";
@@ -9,6 +10,7 @@ import { RideDetails } from "@/components/go/RideDetails";
 import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
 import { useAuth } from "@/lib/auth-context";
+import { createClient } from "@/lib/supabase/client";
 import "./public-app.css";
 
 export function PublicApp() {
@@ -18,6 +20,35 @@ export function PublicApp() {
   const step = params.get("step");
   const trip = params.get("trip");
   const validTrip = trip && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(trip);
+  const router = useRouter();
+  const wantsHome = params.get("home") === "1";
+  const staff = ["admin", "moderator"].includes(String(user?.role ?? ""));
+  // Like Uber: once she is in, opening the app goes straight to work.
+  // Captain → Rider Mode (ride requests). Passenger → where from / where to.
+  const autoOpen = !flow && !wantsHome && Boolean(user) && !staff;
+  useEffect(() => {
+    if (!autoOpen || !user) return;
+    let gone = false;
+    void (async () => {
+      const supabase = createClient();
+      const { data } = supabase
+        ? await supabase.from("go_applications").select("status").eq("user_id", user.id).eq("role", "rider").maybeSingle()
+        : { data: null };
+      if (!gone) router.replace(data && data.status !== "rejected" ? "/?flow=partner" : "/?flow=ride");
+    })();
+    return () => { gone = true; };
+  }, [autoOpen, user, router]);
+
+  if (!flow && (loading || autoOpen)) {
+    return (
+      <main className="public-app public-app-home">
+        <div className="public-entry">
+          <Logo variant="lockup" tone="light" height={160} priority className="public-hero-logo" />
+          <p role="status" className="mt-4 text-center text-sm">SheRides খুলছে…</p>
+        </div>
+      </main>
+    );
+  }
 
   if (flow !== "partner" && flow !== "ride") {
     return (
@@ -61,7 +92,7 @@ export function PublicApp() {
 
   const hubHref = `/?flow=${flow}`;
   const approved = user?.verified || user?.role === "admin";
-  const back = step || trip ? hubHref : "/";
+  const back = step || trip ? hubHref : user ? "/?home=1" : "/";
   return (
     <main className="public-app">
       <div className={`public-panel ${approved && flow === "partner" && !step && !trip ? "public-panel-wide" : ""}`}>
