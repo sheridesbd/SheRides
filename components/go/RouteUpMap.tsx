@@ -123,7 +123,7 @@ export function RouteUpMap({ pickup, drop, rider = null, styleUrl }: Props) {
   }, [ready, pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, rider?.lat, rider?.lng, route]);
 
   return (
-    <div className="relative h-full min-h-[220px] overflow-hidden rounded-[28px] border border-[#e4d8ff] bg-[#efe7ff] shadow-[0_20px_50px_-24px_rgba(112,68,245,0.45)]">
+    <div className="relative h-full min-h-[180px] overflow-hidden rounded-[28px] border border-[#e4d8ff] bg-[#efe7ff] shadow-[0_20px_50px_-24px_rgba(112,68,245,0.45)]">
       <div ref={box} className="absolute inset-0" />
       {!ready && <p className="absolute inset-0 grid place-items-center text-sm text-[#5e5276]">Map লোড হচ্ছে…</p>}
       <div className="pointer-events-none absolute left-3 top-3 z-[5] flex items-center gap-2 rounded-full border border-[#e4d8ff] bg-white/90 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#7044f5] shadow">

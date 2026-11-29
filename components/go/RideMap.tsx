@@ -29,6 +29,7 @@ function LeafletRideMap({ pickup, drop, rider = null }: { pickup: GoPlace | null
 
   useEffect(() => {
     let cancelled = false;
+    let observer: ResizeObserver | undefined;
     void loadLeaflet().then((L) => {
       if (cancelled || !box.current) return;
       libRef.current = L;
@@ -38,9 +39,15 @@ function LeafletRideMap({ pickup, drop, rider = null }: { pickup: GoPlace | null
       layerRef.current = L.layerGroup().addTo(map);
       mapRef.current = map;
       setReady(true);
+      // Opening / closing the full-screen map changes the box size.
+      if (typeof ResizeObserver !== "undefined") {
+        observer = new ResizeObserver(() => map.invalidateSize());
+        observer.observe(box.current);
+      }
     });
     return () => {
       cancelled = true;
+      observer?.disconnect();
       mapRef.current?.remove();
       mapRef.current = null;
     };
@@ -77,7 +84,7 @@ function LeafletRideMap({ pickup, drop, rider = null }: { pickup: GoPlace | null
   }, [ready, pickup, drop, rider, route]);
 
   return (
-    <div className="relative h-full min-h-[220px] overflow-hidden rounded-[28px] border border-[#e4d8ff] bg-[#efe7ff] shadow-[0_20px_50px_-24px_rgba(112,68,245,0.45)]">
+    <div className="relative h-full min-h-[180px] overflow-hidden rounded-[28px] border border-[#e4d8ff] bg-[#efe7ff] shadow-[0_20px_50px_-24px_rgba(112,68,245,0.45)]">
       <div ref={box} className="absolute inset-0" />
       {!ready && <p className="absolute inset-0 grid place-items-center text-sm text-[#5e5276]">Map লোড হচ্ছে…</p>}
       <div className="pointer-events-none absolute left-3 top-3 z-[500] flex items-center gap-2 rounded-full border border-[#e4d8ff] bg-white/90 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#7044f5] shadow">
@@ -92,6 +99,31 @@ function LeafletRideMap({ pickup, drop, rider = null }: { pickup: GoPlace | null
 export function RideMap(props: { pickup: GoPlace | null; drop: GoPlace | null; rider?: GoPlace | null }) {
   const [webgl, setWebgl] = useState<boolean | null>(null);
   useEffect(() => setWebgl(hasWebGL()), []);
-  if (webgl === null) return <div className="h-full min-h-[220px] rounded-[28px] bg-[#efe7ff]" />;
-  return webgl ? <RouteUpMap {...props} styleUrl={VECTOR_STYLE} /> : <LeafletRideMap {...props} />;
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    if (!full) return;
+    const close = (e: KeyboardEvent) => { if (e.key === "Escape") setFull(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [full]);
+  if (webgl === null) return <div className="h-full rounded-[28px] bg-[#efe7ff]" />;
+  return (
+    // Small on the ride screen; one tap opens the whole map, ✕ makes it small again.
+    <div className={full ? "fixed inset-0 z-[1000] bg-white p-2 pt-[max(0.5rem,env(safe-area-inset-top))]" : "relative h-full"}>
+      {webgl ? <RouteUpMap {...props} styleUrl={VECTOR_STYLE} /> : <LeafletRideMap {...props} />}
+      {full ? (
+        <button
+          type="button"
+          onClick={() => setFull(false)}
+          className="absolute bottom-6 left-1/2 z-[1001] h-12 -translate-x-1/2 rounded-full bg-[#7044f5] px-6 text-sm font-semibold text-white shadow-lg"
+        >
+          ✕ Map ছোট করুন
+        </button>
+      ) : (
+        <button type="button" onClick={() => setFull(true)} aria-label="Open the full map" className="absolute inset-0 z-[600] rounded-[28px]">
+          <span className="absolute bottom-3 right-3 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#7044f5] shadow">⤢ পুরো map</span>
+        </button>
+      )}
+    </div>
+  );
 }
