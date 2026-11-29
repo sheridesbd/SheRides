@@ -183,7 +183,7 @@ export function RideDetails({ id }: { id: string }) {
       </header>
 
       {ride.status !== "completed" && ride.status !== "cancelled" && (
-        <div className="h-[56vh] min-h-[340px] max-h-[560px]">
+        <div className="h-[200px]">
           <RideMap
             pickup={ride.pickup_lat != null && ride.pickup_lng != null ? { label: ride.pickup_text, lat: ride.pickup_lat, lng: ride.pickup_lng } : null}
             drop={ride.drop_lat != null && ride.drop_lng != null ? { label: ride.drop_text ?? "Drop-off", lat: ride.drop_lat, lng: ride.drop_lng } : null}
