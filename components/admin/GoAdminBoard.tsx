@@ -26,7 +26,7 @@ export type AdminGoApplication = {
   docs: { label: string; url: string }[];
 };
 
-export type AdminWaitingMember = { id: string; full_name: string; phone: string | null; created_at: string };
+export type AdminWaitingMember = { id: string; full_name: string; phone: string | null; created_at: string; selfie: string | null };
 
 export type AdminGoRide = {
   id: string;
@@ -227,9 +227,12 @@ function MemberCard({ member }: { member: AdminWaitingMember }) {
       <div className="flex items-baseline justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate text-lg font-bold">{member.full_name}</h3>
-          <p className="text-sm text-white/60">{member.phone ?? "No phone"} · New member</p>
+          <p className="text-sm text-white/60">{member.phone ?? "No phone"} · Passenger</p>
         </div>
         <span className="shrink-0 text-xs text-white/50">{new Date(member.created_at).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}</span>
+      </div>
+      <div className="w-32">
+        <Photo doc={member.selfie ? { label: "Selfie", url: member.selfie } : undefined} label="Selfie" />
       </div>
       {reasonOpen && (
         <textarea

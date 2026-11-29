@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { SignupPanel } from "@/components/auth/SignupPanel";
+import { PassengerStart, RiderStart } from "@/components/auth/DeviceStart";
 import { ApplyForm } from "@/components/go/ApplyForm";
 import { GoHub } from "@/components/go/GoHub";
 import { RideDetails } from "@/components/go/RideDetails";
@@ -62,13 +62,12 @@ export function PublicApp() {
   const hubHref = `/?flow=${flow}`;
   const approved = user?.verified || user?.role === "admin";
   const back = step || trip ? hubHref : "/";
-  const returnTo = validTrip ? `${hubHref}&trip=${trip}` : hubHref;
   return (
     <main className="public-app">
       <div className={`public-panel ${approved && flow === "partner" && !step && !trip ? "public-panel-wide" : ""}`}>
         <Link className="public-back" href={back}><Icon name="arrow_back" size={18} /> Back</Link>
         {loading ? <p role="status">Loading…</p> : !user ? (
-          <SignupPanel flow={flow} returnTo={returnTo} />
+          flow === "partner" ? <RiderStart /> : <PassengerStart />
         ) : !approved && flow === "partner" ? (
           step === "apply" ? <ApplyForm key="rider" role="rider" /> : <GoHub key={`partner:${params.get("submitted") ?? ""}`} flow="partner" />
         ) : !approved ? (
