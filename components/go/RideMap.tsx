@@ -4,10 +4,11 @@ import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import { roadRoute, type GoPlace, type RoadRoute } from "@/lib/go";
-import { DHAKA, baseLayer, loadLeaflet, pinIcon } from "./leaflet-loader";
+import { DHAKA, VECTOR_STYLE, baseLayer, hasWebGL, loadLeaflet, pinIcon } from "./leaflet-loader";
+import { RouteUpMap } from "./RouteUpMap";
 
-/** Real street map for an active ride: pickup, drop-off and the captain's live position. */
-export function RideMap({ pickup, drop, rider = null }: { pickup: GoPlace | null; drop: GoPlace | null; rider?: GoPlace | null }) {
+/** Flat north-up fallback for phones without WebGL. */
+function LeafletRideMap({ pickup, drop, rider = null }: { pickup: GoPlace | null; drop: GoPlace | null; rider?: GoPlace | null }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
   const layerRef = useRef<Leaflet.LayerGroup | null>(null);
@@ -85,4 +86,12 @@ export function RideMap({ pickup, drop, rider = null }: { pickup: GoPlace | null
       </div>
     </div>
   );
+}
+
+/** Live ride map. On normal phones it turns so pickup is at the bottom and the destination ahead at the top. */
+export function RideMap(props: { pickup: GoPlace | null; drop: GoPlace | null; rider?: GoPlace | null }) {
+  const [webgl, setWebgl] = useState<boolean | null>(null);
+  useEffect(() => setWebgl(hasWebGL()), []);
+  if (webgl === null) return <div className="h-full min-h-[220px] rounded-[28px] bg-[#efe7ff]" />;
+  return webgl ? <RouteUpMap {...props} styleUrl={VECTOR_STYLE} /> : <LeafletRideMap {...props} />;
 }

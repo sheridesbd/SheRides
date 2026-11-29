@@ -38,11 +38,11 @@ export function tileLayer(L: typeof Leaflet, layer: MapLayer) {
 export const DHAKA = { lat: 23.78, lng: 90.4 };
 
 /** Modern vector map (OpenFreeMap "liberty", OpenStreetMap data, no API key). */
-const VECTOR_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+export const VECTOR_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const VECTOR_ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
 
-function hasWebGL() {
+export function hasWebGL() {
   try {
     const canvas = document.createElement("canvas");
     return Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
