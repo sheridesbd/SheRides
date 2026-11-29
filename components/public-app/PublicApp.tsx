@@ -79,13 +79,21 @@ export function PublicApp() {
           step === "signup" || (installed && step !== "login") ? (
             <>
               {installed && (
-                <p className="install-card mb-4 text-sm" role="note">
-                  <b>একবার Sign up করুন।</b> এরপর এই ফোনে SheRides খুললেই সরাসরি ঢুকে যাবেন — আর কখনো sign in লাগবে না।
-                </p>
+                <>
+                  <Link className="public-action public-light mb-3" href={`${hubHref}&step=login`}>
+                    <span className="public-action-icon public-icon-violet"><Icon name="login" size={22} /></span>
+                    আগে থেকেই account আছে? Sign in
+                  </Link>
+                  <p className="install-card mb-4 text-sm" role="note">
+                    <b>নতুন হলে একবার Sign up করুন।</b> এরপর এই ফোনে SheRides খুললেই সরাসরি ঢুকে যাবেন।
+                  </p>
+                </>
               )}
               <SignupPanel flow={flow} returnTo={returnTo} />
             </>
           ) : <LoginPanel flow={flow} returnTo={returnTo} />
+        ) : !approved && flow === "partner" ? (
+          step === "apply" ? <ApplyForm key="rider" role="rider" /> : <GoHub key={`partner:${params.get("submitted") ?? ""}`} flow="partner" />
         ) : !approved ? (
           <section>
             <h1 className="text-2xl font-bold">Waiting for admin approval</h1>

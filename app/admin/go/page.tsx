@@ -122,12 +122,14 @@ async function loadWaitingMembers(): Promise<AdminWaitingMember[]> {
   const waiting = (rows ?? []).filter((row) => row.role !== "admin" && row.role !== "moderator");
   if (!waiting.length) return [];
   const ids = waiting.map((row) => row.id as string);
-  const [{ data: phones }, { data: rejected }] = await Promise.all([
+  const [{ data: phones }, { data: rejected }, { data: captains }] = await Promise.all([
     admin.from("member_phones").select("user_id, phone").in("user_id", ids),
     admin.from("notifications").select("user_id").eq("kind", "member_review").like("body", "did not approve%").in("user_id", ids),
+    // She already sent a captain application: that card covers her, so no second card here.
+    admin.from("go_applications").select("user_id").eq("role", "rider").in("user_id", ids),
   ]);
   const phoneOf = new Map((phones ?? []).map((row) => [row.user_id as string, row.phone as string]));
-  const rejectedIds = new Set((rejected ?? []).map((row) => row.user_id as string));
+  const rejectedIds = new Set([...(rejected ?? []), ...(captains ?? [])].map((row) => row.user_id as string));
   return waiting
     .filter((row) => !rejectedIds.has(row.id as string))
     .map((row) => ({
