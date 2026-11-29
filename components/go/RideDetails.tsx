@@ -252,8 +252,8 @@ export function RideDetails({ id }: { id: string }) {
             <p className="mt-0.5 truncate text-sm text-secondary">{rider.bike_model}</p>
             <p className="mt-1 inline-block rounded-md bg-[#f1ebff] px-2 py-0.5 font-mono text-[13px] font-bold tracking-wide text-[#2f2347]">{rider.bike_plate}</p>
             <p className="mt-1 text-xs text-tertiary">{rider.rating != null ? `★ ${rider.rating}` : "New rider"} · {rider.completed_rides} rides</p>
+            {isPassenger && ride.rider_id && <div className="mt-1.5"><FavouriteCaptain riderId={ride.rider_id} name={rider.full_name} /></div>}
           </div>
-          {isPassenger && ride.rider_id && <FavouriteCaptain riderId={ride.rider_id} name={rider.full_name} />}
         </div>
       )}
 
