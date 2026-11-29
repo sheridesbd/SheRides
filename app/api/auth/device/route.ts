@@ -52,9 +52,17 @@ export async function POST(request: Request) {
 
   const current = await createServerSupabase();
   const { data: me } = current ? await current.auth.getUser() : { data: { user: null } };
-  if (me.user) return NextResponse.json({ ok: true });
+  const signedIn = me.user?.id ?? null;
+  const isMultipart = (request.headers.get("content-type") ?? "").includes("multipart/form-data");
+  if (signedIn && isMultipart) return NextResponse.json({ ok: true });
+  // A captain may be signed in on this phone with a second account that has no rider application
+  // (e.g. she signed up twice). Mobile + NID then switches the phone to her real captain account.
+  if (signedIn) {
+    const { data: own } = await admin.from("go_applications").select("id").eq("user_id", signedIn).eq("role", "rider").maybeSingle();
+    if (own) return NextResponse.json({ ok: true, existing: true });
+  }
 
-  if ((request.headers.get("content-type") ?? "").includes("multipart/form-data")) {
+  if (isMultipart) {
     const form = await request.formData().catch(() => null);
     if (!form) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
     const name = String(form.get("name") ?? "").trim().slice(0, 80);
@@ -124,14 +132,20 @@ export async function POST(request: Request) {
     .order("updated_at", { ascending: false });
   const byNid = (apps ?? []) as { user_id: string; status: string }[];
 
+  const captainByNid = byNid.length ? (byNid.find((a) => a.status === "approved") ?? byNid[0]).user_id : null;
   if (userId) {
     const { data: mine } = await admin.from("go_applications").select("nid_number").eq("user_id", userId).eq("role", "rider").maybeSingle();
     if (mine && mine.nid_number !== nid) {
       return NextResponse.json({ error: "এই মোবাইল নম্বরের সাথে NID মিলছে না।" }, { status: 401 });
     }
-  } else if (byNid.length) {
-    userId = (byNid.find((a) => a.status === "approved") ?? byNid[0]).user_id;
+    // Her mobile sits on a second account with no rider application: open her real captain account instead.
+    if (!mine && captainByNid) userId = captainByNid;
+  } else {
+    userId = captainByNid;
   }
+
+  // Her mobile belongs to the account already on this phone, which has no rider application yet: go to the form.
+  if (userId && userId === signedIn && !byNid.some((a) => a.user_id === userId)) return NextResponse.json({ ok: true, existing: false });
 
   if (userId) {
     const { data: profile } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
@@ -145,6 +159,8 @@ export async function POST(request: Request) {
     return failed ? NextResponse.json({ error: failed }, { status: 500 }) : NextResponse.json({ ok: true, existing: true });
   }
 
+  // Signed in already and no captain found for this mobile/NID: apply with the account on this phone.
+  if (signedIn) return NextResponse.json({ ok: true, existing: false });
   if (name.length < 2) return NextResponse.json({ needsName: true });
   // Until her rider application is approved she is not a member, so she cannot book as a passenger either.
   const made = await createMember(admin, phoneAuthEmail(phone), { full_name: name, username: phone, phone }, false);

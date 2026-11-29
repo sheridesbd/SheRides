@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { RideDeck } from "@/components/go/BookRide";
 import { RiderMode } from "@/components/go/RiderMode";
+import { RiderStart } from "@/components/auth/DeviceStart";
 import { Icon } from "@/components/ui/Icon";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -132,7 +133,7 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
         <h1 className="text-2xl font-bold">Rider Mode</h1>
         {notices}
         {apps && canRide && <RiderMode />}
-        {apps && !canRide && <ApplyCard role="rider" app={rider} />}
+        {apps && !canRide && (rider ? <ApplyCard role="rider" app={rider} /> : <div className="card-surface p-6"><RiderStart /></div>)}
       </div>
     );
   }
