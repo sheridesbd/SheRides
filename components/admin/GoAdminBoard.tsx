@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, reviewGoApplication, reviewPartnerApplication } from "@/app/admin/go/actions";
+import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, reviewGoApplication } from "@/app/admin/go/actions";
 import { Icon } from "@/components/ui/Icon";
 import { KIND_LABEL, RIDE_STATUS_LABEL, formatTaka, type GoRideKind, type GoRideStatus } from "@/lib/go";
 
@@ -26,19 +26,6 @@ export type AdminGoApplication = {
   docs: { label: string; url: string }[];
 };
 
-export type AdminPartnerLead = {
-  id: string;
-  full_name: string;
-  phone: string;
-  area: string;
-  vehicle_type: string;
-  commitment: string;
-  note: string | null;
-  created_at: string;
-  status: "pending" | "approved" | "rejected";
-  admin_notes: string | null;
-};
-
 export type AdminGoRide = {
   id: string;
   rider_id: string | null;
@@ -58,92 +45,60 @@ export type AdminGoRide = {
   rider: { full_name: string } | null;
 };
 
-type Filter = "pending" | "approved" | "rejected" | "suspended";
-type Role = "rider" | "passenger";
+type Tab = "pending" | "riders" | "rides";
 
 const CHIP: Record<string, string> = {
-  pending: "bg-amber-500/15 text-amber-700",
-  approved: "bg-green-600/15 text-green-700",
-  rejected: "bg-red-500/15 text-red-600",
-  suspended: "bg-red-500/15 text-red-600",
+  pending: "bg-amber-500/15 text-amber-500",
+  approved: "bg-green-600/15 text-green-500",
+  rejected: "bg-red-500/15 text-red-400",
+  suspended: "bg-red-500/15 text-red-400",
 };
 
-function maskNid(value: string) {
-  return value.length <= 4 ? value : `${"•".repeat(value.length - 4)}${value.slice(-4)}`;
-}
-
-/** Ride history for one rider, built from the rides the admin page already loaded. */
-function RiderHistory({ rides }: { rides: AdminGoRide[] }) {
-  const [open, setOpen] = useState(false);
-  const done = rides.filter((r) => r.status === "completed");
-  const cancelled = rides.filter((r) => r.status === "cancelled").length;
-  const rated = done.filter((r) => r.rider_rating != null);
-  const average = rated.length ? rated.reduce((sum, r) => sum + (r.rider_rating ?? 0), 0) / rated.length : null;
-  const earned = done.reduce((sum, r) => sum + r.fare, 0);
-
-  return (
-    <div className="rounded-xl border border-surface-border p-3">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full flex items-center gap-3 text-left">
-        <Icon name="history" className="text-accent-magenta" />
-        <span className="flex-1 font-body-sm">
-          <span className="font-label-lg">{done.length} completed</span> · {cancelled} cancelled · {formatTaka(earned)}
-          {average != null ? ` · ★${average.toFixed(1)}` : ""}
-        </span>
-        <Icon name={open ? "expand_less" : "expand_more"} />
-      </button>
-      {open &&
-        (rides.length ? (
-          <ul className="mt-3 flex flex-col gap-2">
-            {rides.slice(0, 15).map((ride) => (
-              <li key={ride.id} className="font-body-sm border-t border-surface-border pt-2">
-                <p className="flex justify-between gap-3">
-                  <span className="truncate">{ride.pickup_text}{ride.drop_text ? ` → ${ride.drop_text}` : ""}</span>
-                  <span className="shrink-0 font-label-lg">{formatTaka(ride.fare)}</span>
-                </p>
-                <p className="text-tertiary">
-                  {new Date(ride.created_at).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })} · {RIDE_STATUS_LABEL[ride.status]} · {ride.passenger?.full_name ?? "Passenger"}
-                  {ride.rider_rating ? ` · ★${ride.rider_rating}` : ""}
-                </p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-3 font-body-sm text-tertiary">No rides in the latest 300 platform rides.</p>
-        ))}
-    </div>
-  );
-}
-
-function DocThumb({ doc }: { doc: { label: string; url: string } | undefined }) {
-  if (!doc) return <span className="text-xs text-tertiary">Missing</span>;
+function Photo({ doc, label }: { doc: { label: string; url: string } | undefined; label: string }) {
+  if (!doc) {
+    return (
+      <div>
+        <span className="flex aspect-[4/5] w-full items-center justify-center rounded-xl border border-white/10 bg-black/40 text-xs text-white/45">No photo</span>
+        <span className="mt-1 block text-[11px] text-white/55">{label}</span>
+      </div>
+    );
+  }
   const pdf = /\.pdf(?:$|\?)/i.test(doc.url);
   return (
     <a href={doc.url} target="_blank" rel="noreferrer" className="block">
       {pdf ? (
-        <span className="flex aspect-[4/5] w-full items-center justify-center rounded-xl border border-white/10 bg-black/40 text-sm font-bold text-[#ffb95f]">
-          PDF
-        </span>
+        <span className="flex aspect-[4/5] w-full items-center justify-center rounded-xl border border-white/10 bg-black/40 text-sm font-bold text-[#ffb95f]">PDF</span>
       ) : (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={doc.url} alt={doc.label} className="aspect-[4/5] w-full rounded-xl object-cover border border-white/10 bg-black/40" />
+        <img src={doc.url} alt={label} loading="lazy" className="aspect-[4/5] w-full rounded-xl border border-white/10 bg-black/40 object-cover" />
       )}
-      <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wide text-white/50">{doc.label}</span>
+      <span className="mt-1 block text-[11px] text-white/55">{label}</span>
     </a>
   );
 }
 
-function VerificationRow({ app, rides }: { app: AdminGoApplication; rides: AdminGoRide[] }) {
+const doc = (app: AdminGoApplication, label: string) => app.docs.find((d) => d.label === label);
+const bikeText = (app: AdminGoApplication) => [app.bike_brand, app.bike_model].filter(Boolean).join(" ") || "Bike not given";
+
+function Info({ label, value, mono }: { label: string; value: string | null | undefined; mono?: boolean }) {
+  return (
+    <div className="flex justify-between gap-3 border-b border-white/5 py-2 text-sm">
+      <span className="text-white/55">{label}</span>
+      <span className={`text-right ${mono ? "font-mono" : ""}`}>{value || "—"}</span>
+    </div>
+  );
+}
+
+/** Approve, or reject / suspend with a reason that is sent to the rider. */
+function Decision({ app, mode }: { app: AdminGoApplication; mode: "pending" | "rider" }) {
   const router = useRouter();
-  const [notes, setNotes] = useState(app.admin_notes ?? "");
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showNid, setShowNid] = useState(false);
+  const negative = mode === "pending" ? "rejected" : "suspended";
 
-  async function act(status: string) {
-    if ((status === "rejected" || status === "suspended") && !notes.trim()) {
-      setError("Write a short reason so she knows what to fix.");
-      return;
-    }
+  async function act(status: string, notes: string) {
     setBusy(true);
     setError(null);
     const result = await reviewGoApplication(app.id, status, notes);
@@ -152,147 +107,162 @@ function VerificationRow({ app, rides }: { app: AdminGoApplication; rides: Admin
     else router.refresh();
   }
 
-  const selfie = app.docs.find((d) => d.label === "Selfie");
-  const nidFront = app.docs.find((d) => d.label === "NID front");
-  const extraDocs = app.docs.filter((doc) => doc.label !== "Selfie" && doc.label !== "NID front");
+  if (reasonOpen) {
+    return (
+      <div className="flex flex-col gap-2">
+        <label className="text-sm font-semibold" htmlFor={`reason-${app.id}`}>
+          {mode === "pending" ? "Why are you rejecting?" : "Why are you suspending?"} <span className="font-normal text-white/55">(she will see this)</span>
+        </label>
+        <textarea
+          id={`reason-${app.id}`}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          maxLength={500}
+          rows={3}
+          autoFocus
+          placeholder="e.g. Selfie is blurry, please upload a clear one."
+          className="w-full rounded-xl border border-white/10 bg-[#0e0e13] px-3 py-2 text-sm text-[#e4e1e9]"
+        />
+        {error && <p className="text-sm text-[#ffb4ab]" role="alert">{error}</p>}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            disabled={busy || reason.trim().length < 2}
+            onClick={() => void act(negative, reason.trim())}
+            className="h-11 flex-1 rounded-full bg-[#ffb4ab] px-4 text-sm font-semibold text-[#3b0907] disabled:opacity-50"
+          >
+            {busy ? "Sending…" : mode === "pending" ? "Reject & send reason" : "Suspend & send reason"}
+          </button>
+          <button type="button" disabled={busy} onClick={() => setReasonOpen(false)} className="h-11 rounded-full border border-white/15 px-4 text-sm">
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <article className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-[#1f1f24] p-4 text-[#e4e1e9]">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-bold">{app.full_name}</h3>
-          <p className="text-sm text-white/60">{app.profile?.full_name ?? "No profile name"} · {new Date(app.created_at).toLocaleString("en-BD", { timeZone: "Asia/Dhaka" })}</p>
-        </div>
-        <div className="text-right">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-white/45">Case</p>
-          <p className="font-mono text-sm text-[#ddb7ff]">#{app.id.slice(0, 8)}</p>
-        </div>
-      </div>
-      <p className="text-xs text-white/55">Compare the selfie with the NID and review the required documents before approving.</p>
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#ffb95f]">Selfie photo</p>
-          <DocThumb doc={selfie} />
-        </div>
-        <div>
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#ffb95f]">NID</p>
-          <DocThumb doc={nidFront} />
-        </div>
-      </div>
-      <button type="button" onClick={() => setShowNid((value) => !value)} className="text-left">
-        <span className="block text-[10px] font-bold uppercase tracking-wide text-white/45">NID number · tap to {showNid ? "hide" : "show"}</span>
-        <span className="font-mono text-sm">{showNid ? app.nid_number : maskNid(app.nid_number)}</span>
-      </button>
-      {app.role === "rider" && (
-        <p className="text-sm text-white/70">
-          {[app.bike_brand, app.bike_model].filter(Boolean).join(" ") || "Bike not given"} · {app.bike_plate ?? "no plate"}
-          <span className="block font-mono text-xs">Chassis: {app.bike_chassis ?? "not given"}</span>
-        </p>
-      )}
-      {app.emergency_contact_name && (
-        <p className="text-sm text-white/70">Emergency contact on file: {app.emergency_contact_name}. The phone stays hidden on this card.</p>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${CHIP[app.status]}`}>{app.status}</span>
-        {extraDocs.map((doc) => (
-          <a key={doc.label} href={doc.url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-[#ddb7ff]">
-            {doc.label}
-          </a>
-        ))}
-      </div>
-      <input
-        value={notes}
-        onChange={(event) => setNotes(event.target.value)}
-        maxLength={500}
-        placeholder="Note (required to reject)"
-        className="w-full rounded-xl border border-white/10 bg-[#0e0e13] px-3 py-2 text-sm text-[#e4e1e9]"
-      />
-      {error && <p className="text-sm text-[#ffb4ab]">{error}</p>}
-      <div className="flex flex-wrap gap-2">
+    <div className="flex flex-col gap-2">
+      {error && <p className="text-sm text-[#ffb4ab]" role="alert">{error}</p>}
+      <div className="flex gap-2">
         {app.status !== "approved" && (
-          <button type="button" disabled={busy} onClick={() => void act("approved")} className="h-11 rounded-full bg-gradient-to-br from-[#A855F7] to-[#6366F1] px-4 text-sm font-semibold text-white">
-            Approve & Activate {app.role === "rider" ? "Rider" : "Passenger"}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void act("approved", "")}
+            className="h-11 flex-1 rounded-full bg-gradient-to-br from-[#A855F7] to-[#6366F1] px-4 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {busy ? "Saving…" : app.status === "suspended" ? "Re-activate" : "Approve"}
           </button>
         )}
-        {app.status === "pending" && (
-          <button type="button" disabled={busy} onClick={() => void act("rejected")} className="h-11 rounded-full border border-[#ffb4ab] px-4 text-sm font-semibold text-[#ffb4ab]">
-            Flag Discrepancy / Reject
-          </button>
-        )}
-        {app.status === "approved" && (
-          <button type="button" disabled={busy} onClick={() => void act("suspended")} className="h-11 rounded-full border border-[#ffb4ab] px-4 text-sm font-semibold text-[#ffb4ab]">
-            Suspend
+        {(app.status === "pending" || app.status === "approved") && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setReasonOpen(true)}
+            className="h-11 flex-1 rounded-full border border-[#ffb4ab] px-4 text-sm font-semibold text-[#ffb4ab]"
+          >
+            {mode === "pending" ? "Reject" : "Suspend"}
           </button>
         )}
       </div>
-      {app.role === "rider" && app.status !== "pending" && <RiderHistory rides={rides} />}
+    </div>
+  );
+}
+
+function PendingCard({ app }: { app: AdminGoApplication }) {
+  const [more, setMore] = useState(false);
+  return (
+    <article className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#1f1f24] p-4 text-[#e4e1e9]">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-lg font-bold">{app.full_name}</h3>
+        <span className="shrink-0 text-xs text-white/50">{new Date(app.created_at).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}</span>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <Photo doc={doc(app, "Selfie")} label="Selfie" />
+        <Photo doc={doc(app, "NID front")} label="NID" />
+        <Photo doc={doc(app, "Licence")} label="Licence" />
+      </div>
+      <p className="text-sm text-white/70">
+        {bikeText(app)} · {app.bike_plate ?? "no plate"}
+      </p>
+      <button type="button" onClick={() => setMore((v) => !v)} className="self-start text-sm font-semibold text-[#ddb7ff]">
+        {more ? "Hide details" : "More details"}
+      </button>
+      {more && (
+        <div>
+          <Info label="NID number" value={app.nid_number} mono />
+          <Info label="Licence number" value={app.license_number} mono />
+          <Info label="Chassis" value={app.bike_chassis} mono />
+          <Info label="Emergency contact" value={[app.emergency_contact_name, app.emergency_contact_phone].filter(Boolean).join(" · ")} />
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <Photo doc={doc(app, "NID back")} label="NID back" />
+            <Photo doc={doc(app, "Bike papers")} label="Bike papers" />
+          </div>
+        </div>
+      )}
+      <Decision app={app} mode="pending" />
     </article>
   );
 }
 
-const VEHICLE: Record<string, string> = {
-  car: "Car",
-  bike_scooter: "Bike or scooter",
-  none: "No vehicle yet",
-};
-
-function PartnerLeadRow({ lead }: { lead: AdminPartnerLead }) {
-  const router = useRouter();
-  const [notes, setNotes] = useState(lead.admin_notes ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function act(status: "approved" | "rejected" | "pending") {
-    if (status === "rejected" && notes.trim().length < 2) {
-      setError("Write a short reason before rejecting.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    const result = await reviewPartnerApplication(lead.id, status, notes);
-    setBusy(false);
-    if (result.error) setError(result.error);
-    else router.refresh();
-  }
-
+function RiderDetail({ app, rides, onBack }: { app: AdminGoApplication; rides: AdminGoRide[]; onBack: () => void }) {
+  const done = rides.filter((r) => r.status === "completed");
+  const rated = done.filter((r) => r.rider_rating != null);
+  const average = rated.length ? rated.reduce((sum, r) => sum + (r.rider_rating ?? 0), 0) / rated.length : null;
   return (
-    <article className="card-surface flex flex-col gap-3 p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-bold">{lead.full_name}</h3>
-          <p className="text-sm text-white/70">{lead.phone} · {lead.area}</p>
-          <p className="text-sm text-white/60">
-            {VEHICLE[lead.vehicle_type] ?? lead.vehicle_type} · {lead.commitment === "full_time" ? "Full time" : "Part time"}
-          </p>
+    <div className="flex flex-col gap-4 text-[#e4e1e9]">
+      <button type="button" onClick={onBack} className="flex items-center gap-1 self-start text-sm font-semibold text-[#ddb7ff]">
+        <Icon name="arrow_back" size={18} /> All riders
+      </button>
+      <div className="flex items-center gap-3">
+        <div className="w-16 shrink-0">
+          <Photo doc={doc(app, "Selfie")} label="" />
         </div>
-        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${CHIP[lead.status]}`}>{lead.status}</span>
+        <div>
+          <h2 className="text-xl font-bold">{app.full_name}</h2>
+          <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${CHIP[app.status]}`}>{app.status}</span>
+        </div>
       </div>
-      {lead.note && <p className="text-sm text-white/70">{lead.note}</p>}
-      <p className="text-xs text-white/45">
-        Approving this recruitment lead does not create a login and does not let her go online. She still needs an approved in-app rider application.
-      </p>
-      <input
-        value={notes}
-        onChange={(event) => setNotes(event.target.value)}
-        maxLength={500}
-        placeholder="Note (required to reject)"
-        aria-label={`Note for ${lead.full_name}`}
-        className="w-full rounded-xl border border-white/10 bg-[#0e0e13] px-3 py-2 text-sm"
-      />
-      {error && <p className="text-sm text-[#ffb4ab]" role="alert">{error}</p>}
-      <div className="flex flex-wrap gap-2">
-        {lead.status !== "approved" && (
-          <button type="button" disabled={busy} onClick={() => void act("approved")} className="btn btn-primary h-11 min-h-11 px-4 text-sm">
-            {busy ? "Saving…" : "Approve lead"}
-          </button>
-        )}
-        {lead.status !== "rejected" && (
-          <button type="button" disabled={busy} onClick={() => void act("rejected")} className="btn btn-danger h-11 min-h-11 px-4 text-sm">
-            Reject lead
-          </button>
-        )}
+      {app.status === "suspended" && app.admin_notes && <p className="text-sm text-[#ffb4ab]">Reason: {app.admin_notes}</p>}
+      <section className="rounded-2xl border border-white/10 bg-[#1f1f24] p-4">
+        <Info label="Driving licence" value={app.license_number} mono />
+        <Info label="NID number" value={app.nid_number} mono />
+        <Info label="Bike" value={bikeText(app)} />
+        <Info label="Plate" value={app.bike_plate} />
+        <Info label="Chassis" value={app.bike_chassis} mono />
+        <Info label="Emergency contact" value={[app.emergency_contact_name, app.emergency_contact_phone].filter(Boolean).join(" · ")} />
+        <Info label="Rides done" value={`${done.length}${average != null ? ` · ★${average.toFixed(1)}` : ""} · ${formatTaka(done.reduce((s, r) => s + r.fare, 0))}`} />
+        <Info label="Joined" value={new Date(app.created_at).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })} />
+      </section>
+      <div className="grid grid-cols-3 gap-2">
+        <Photo doc={doc(app, "Selfie")} label="Selfie" />
+        <Photo doc={doc(app, "Licence")} label="Licence" />
+        <Photo doc={doc(app, "NID front")} label="NID front" />
+        <Photo doc={doc(app, "NID back")} label="NID back" />
+        <Photo doc={doc(app, "Bike papers")} label="Bike papers" />
       </div>
-    </article>
+      {rides.length > 0 && (
+        <section className="rounded-2xl border border-white/10 bg-[#1f1f24] p-4">
+          <h3 className="mb-2 font-semibold">Recent rides</h3>
+          <ul className="flex flex-col gap-2">
+            {rides.slice(0, 10).map((ride) => (
+              <li key={ride.id} className="border-t border-white/5 pt-2 text-sm">
+                <p className="flex justify-between gap-3">
+                  <span className="truncate">{ride.pickup_text}{ride.drop_text ? ` → ${ride.drop_text}` : ""}</span>
+                  <span className="shrink-0">{formatTaka(ride.fare)}</span>
+                </p>
+                <p className="text-white/50">
+                  {new Date(ride.created_at).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })} · {RIDE_STATUS_LABEL[ride.status]}
+                  {ride.rider_rating ? ` · ★${ride.rider_rating}` : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <Decision app={app} mode="rider" />
+    </div>
   );
 }
 
@@ -360,40 +330,25 @@ function RideAssignment({ ride, captains }: { ride: QueuedRide; captains: Approv
 export function GoAdminBoard({
   applications,
   rides,
-  partners,
-  partnerNote,
   queue,
   captains,
   assignmentError,
 }: {
   applications: AdminGoApplication[];
   rides: AdminGoRide[];
-  partners: AdminPartnerLead[];
-  partnerNote: string | null;
   queue: QueuedRide[];
   captains: ApprovedCaptain[];
   assignmentError: string | null;
 }) {
   const router = useRouter();
-  const [role, setRole] = useState<Role>("rider");
-  const [filter, setFilter] = useState<Filter>("approved");
+  const [tab, setTab] = useState<Tab>("pending");
+  const [openId, setOpenId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+
   const riders = applications.filter((a) => a.role === "rider");
-  const passengers = applications.filter((a) => a.role === "passenger");
-  const scoped = role === "rider" ? riders : passengers;
-  const counts = {
-    pending: scoped.filter((a) => a.status === "pending").length,
-    approved: scoped.filter((a) => a.status === "approved").length,
-    rejected: scoped.filter((a) => a.status === "rejected").length,
-    suspended: scoped.filter((a) => a.status === "suspended").length,
-  };
-  const liveRides = rides.filter((r) => r.status === "requested" || r.status === "accepted" || r.status === "in_progress").length;
-  const q = query.trim().toLowerCase();
-  const shown = scoped.filter(
-    (a) =>
-      a.status === filter &&
-      (!q || [a.full_name, a.profile?.full_name, a.bike_plate, a.bike_brand, a.bike_model, a.bike_chassis, a.license_number].some((v) => v?.toLowerCase().includes(q)))
-  );
+  const pending = riders.filter((a) => a.status === "pending");
+  const team = riders.filter((a) => a.status === "approved" || a.status === "suspended");
+  const live = rides.filter((r) => r.status === "requested" || r.status === "accepted" || r.status === "in_progress");
   const ridesByRider = new Map<string, AdminGoRide[]>();
   for (const ride of rides) {
     if (!ride.rider_id) continue;
@@ -401,151 +356,94 @@ export function GoAdminBoard({
     list.push(ride);
     ridesByRider.set(ride.rider_id, list);
   }
+  const q = query.trim().toLowerCase();
+  const shownTeam = team.filter((a) => !q || [a.full_name, a.bike_plate, a.license_number].some((v) => v?.toLowerCase().includes(q)));
+  const opened = openId ? team.find((a) => a.id === openId) : undefined;
+  const rideCount = queue.length + live.length;
 
-  const pendingRiders = riders.filter((a) => a.status === "pending");
-  const pendingPartners = partners.filter((lead) => lead.status === "pending");
-  const reviewedPartners = partners.filter((lead) => lead.status !== "pending");
+  const tabs: { id: Tab; label: string; n: number }[] = [
+    { id: "pending", label: "Pending", n: pending.length },
+    { id: "riders", label: "Riders", n: team.length },
+    { id: "rides", label: "Rides", n: rideCount },
+  ];
 
   return (
-    <div className="flex flex-col gap-8">
-      <section id="queue" className="flex flex-col gap-4">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#ffb95f]">One queue</p>
-          <h2 className="text-xl font-bold text-[#e4e1e9]">Waiting for a decision</h2>
-          <p className="text-sm text-white/65">
-            Approve or reject captains who want to ride and partner leads. Passengers can book as soon as their membership is approved. A rejection needs a short reason. The member gets an in-app notification.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          {[
-            { href: "#captains", label: "Captains to ride", value: pendingRiders.length },
-            { href: "#partners", label: "Partner leads", value: pendingPartners.length },
-          ].map((card) => (
-            <a key={card.href} href={card.href} className="card-surface p-4">
-              <p className="font-display-lg text-[30px] font-bold">{card.value}</p>
-              <p className="font-label-caps text-[10px] text-tertiary">{card.label.toUpperCase()}</p>
-            </a>
-          ))}
-        </div>
-      </section>
-
-      <section id="captains" className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold">Captains — give rides ({pendingRiders.length})</h2>
-        <p className="text-sm text-white/60">Review the selfie, NID and driving licence. Approve only when the applicant meets the women-only policy and the identity documents match.</p>
-        {pendingRiders.map((app) => (
-          <VerificationRow key={app.id} app={app} rides={ridesByRider.get(app.user_id) ?? []} />
-        ))}
-        {pendingRiders.length === 0 && <p className="card-surface p-6 text-center text-sm text-white/60">No captain applications waiting.</p>}
-      </section>
-
-      <section id="partners" className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold">Partner leads ({pendingPartners.length})</h2>
-        <p className="text-sm text-white/60">Leads from /partner. Approving a lead does not create a login. If she already has a SheRides account on that mobile number, she is notified.</p>
-        {partnerNote ? (
-          <p className="card-surface p-4 text-sm text-error" role="alert">
-            Partner review is not available yet. Apply supabase/migrations/20261116030000_partner_review_and_ride_extras.sql. {partnerNote}
-          </p>
-        ) : pendingPartners.length === 0 ? (
-          <p className="card-surface p-6 text-center text-sm text-white/60">No partner leads waiting.</p>
-        ) : (
-          pendingPartners.map((lead) => <PartnerLeadRow key={lead.id} lead={lead} />)
-        )}
-      </section>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {[
-          { label: "Riders waiting", value: pendingRiders.length, icon: "hourglass_top" },
-          { label: "Approved riders", value: riders.filter((a) => a.status === "approved").length, icon: "sports_motorsports" },
-          { label: "Suspended riders", value: riders.filter((a) => a.status === "suspended").length, icon: "block" },
-          { label: "Live rides", value: liveRides, icon: "two_wheeler" },
-        ].map((s) => (
-          <div key={s.label} className="card-surface p-4">
-            <Icon name={s.icon} className="text-accent-magenta" />
-            <p className="font-display-lg text-[30px] font-bold">{s.value}</p>
-            <p className="font-label-caps text-[10px] text-tertiary">{s.label.toUpperCase()}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div role="tablist" aria-label="Who to review" className="inline-flex rounded-full border border-surface-border bg-surface-container-lowest p-1 self-start">
-          {(["rider"] as Role[]).map((r) => {
-            const waiting = (r === "rider" ? riders : passengers).filter((a) => a.status === "pending").length;
-            return (
-              <button
-                key={r}
-                type="button"
-                role="tab"
-                aria-selected={role === r}
-                onClick={() => setRole(r)}
-                className={`h-10 px-5 rounded-full font-label-lg text-sm ${role === r ? "bg-accent-magenta text-white" : "text-secondary"}`}
-              >
-                {r === "rider" ? "Riders" : "Passenger ID checks"}
-                {waiting > 0 ? ` (${waiting})` : ""}
-              </button>
-            );
-          })}
-        </div>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search name, bike plate, licence"
-          aria-label="Search riders"
-          className="flex-1 h-12 bg-surface-container-lowest border border-surface-border rounded-full px-5 font-body-sm"
-        />
-      </div>
-
-      <nav className="flex gap-2 overflow-x-auto hide-scrollbar">
-        {(["approved", "rejected", "suspended"] as Filter[]).map((f) => (
+    <div className="flex flex-col gap-5">
+      <div role="tablist" aria-label="Admin sections" className="grid grid-cols-3 gap-1 rounded-full border border-white/10 bg-[#1f1f24] p-1">
+        {tabs.map((t) => (
           <button
-            key={f}
+            key={t.id}
             type="button"
-            onClick={() => setFilter(f)}
-            className={`h-10 px-4 rounded-full font-label-lg text-sm capitalize whitespace-nowrap border ${
-              filter === f ? "bg-accent-magenta text-white border-accent-magenta" : "border-surface-border bg-surface-container-lowest"
-            }`}
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => {
+              setTab(t.id);
+              setOpenId(null);
+            }}
+            className={`h-11 rounded-full text-sm font-semibold ${tab === t.id ? "bg-gradient-to-br from-[#A855F7] to-[#6366F1] text-white" : "text-white/70"}`}
           >
-            {f} ({counts[f]})
+            {t.label} {t.n > 0 && <span className="opacity-80">({t.n})</span>}
           </button>
         ))}
-      </nav>
+      </div>
 
-      <section className="flex flex-col gap-3">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#ffb95f]">History</p>
-          <h2 className="text-xl font-bold text-[#e4e1e9]">Already reviewed</h2>
-          <p className="text-sm text-white/60">Search approved, rejected, and suspended applications. New decisions are made in the queue above.</p>
-        </div>
-        <div className="flex flex-col gap-3">
-          {shown.map((app) => (
-            <VerificationRow key={app.id} app={app} rides={ridesByRider.get(app.user_id) ?? []} />
-          ))}
-        </div>
-        {!shown.length && <p className="rounded-2xl bg-[#1f1f24] p-8 text-center text-sm text-white/60">No {role === "rider" ? "rider" : "passenger"} applications in this list.</p>}
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold">Reviewed partner leads</h2>
-        {reviewedPartners.length === 0 ? (
-          <p className="card-surface p-6 text-center text-sm text-white/60">No partner leads have been decided yet.</p>
+      {tab === "pending" &&
+        (pending.length ? (
+          pending.map((app) => <PendingCard key={app.id} app={app} />)
         ) : (
-          reviewedPartners.map((lead) => <PartnerLeadRow key={lead.id} lead={lead} />)
-        )}
-      </section>
+          <p className="rounded-2xl bg-[#1f1f24] p-8 text-center text-sm text-white/60">No pending applications.</p>
+        ))}
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold">Unclaimed Ride Queue</h2>
-        {assignmentError ? <p role="alert" className="text-error">{assignmentError}</p> :
-          queue.length ? queue.map((ride) => <RideAssignment key={ride.id} ride={ride} captains={captains} />) :
-            <p className="card-surface p-4 text-secondary">No unclaimed rides.</p>}
-      </section>
+      {tab === "riders" &&
+        (opened ? (
+          <RiderDetail app={opened} rides={ridesByRider.get(opened.user_id) ?? []} onBack={() => setOpenId(null)} />
+        ) : (
+          <>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search name, plate, licence"
+              aria-label="Search riders"
+              className="h-12 w-full rounded-full border border-white/10 bg-[#1f1f24] px-5 text-sm"
+            />
+            <ul className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#1f1f24]">
+              {shownTeam.map((app) => {
+                const selfie = doc(app, "Selfie");
+                return (
+                  <li key={app.id} className="border-b border-white/5 last:border-0">
+                    <button type="button" onClick={() => setOpenId(app.id)} className="flex w-full items-center gap-3 p-3 text-left">
+                      {selfie ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img src={selfie.url} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-full object-cover" />
+                      ) : (
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10">
+                          <Icon name="person" size={20} />
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{app.full_name}</span>
+                        <span className="block truncate text-xs text-white/55">{bikeText(app)} · {app.bike_plate ?? "no plate"}</span>
+                      </span>
+                      {app.status === "suspended" && <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${CHIP.suspended}`}>Suspended</span>}
+                      <Icon name="chevron_right" className="text-white/40" />
+                    </button>
+                  </li>
+                );
+              })}
+              {!shownTeam.length && <li className="p-8 text-center text-sm text-white/60">{q ? "No rider matches." : "No approved riders yet."}</li>}
+            </ul>
+          </>
+        ))}
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold">Live rides</h2>
-        {rides
-          .filter((ride) => ride.status === "requested" || ride.status === "accepted" || ride.status === "in_progress")
-          .map((ride) => (
+      {tab === "rides" && (
+        <div className="flex flex-col gap-3">
+          {assignmentError ? (
+            <p role="alert" className="text-error">{assignmentError}</p>
+          ) : (
+            queue.map((ride) => <RideAssignment key={ride.id} ride={ride} captains={captains} />)
+          )}
+          {live.map((ride) => (
             <article key={ride.id} className="card-surface flex flex-col gap-2 p-4">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-label-lg">{ride.passenger?.full_name ?? "Passenger"}</span>
@@ -571,10 +469,9 @@ export function GoAdminBoard({
               )}
             </article>
           ))}
-        {!rides.some((ride) => ride.status === "requested" || ride.status === "accepted" || ride.status === "in_progress") && (
-          <p className="card-surface p-6 text-center text-sm text-secondary">No live rides.</p>
-        )}
-      </section>
+          {!assignmentError && rideCount === 0 && <p className="rounded-2xl bg-[#1f1f24] p-8 text-center text-sm text-white/60">No rides waiting.</p>}
+        </div>
+      )}
     </div>
   );
 }

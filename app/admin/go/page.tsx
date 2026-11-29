@@ -1,5 +1,4 @@
-import { GoAdminBoard, type AdminGoApplication, type AdminGoRide, type AdminPartnerLead } from "@/components/admin/GoAdminBoard";
-import { BackLink } from "@/components/ui/BackLink";
+import { GoAdminBoard, type AdminGoApplication, type AdminGoRide } from "@/components/admin/GoAdminBoard";
 import { requireStaff } from "@/lib/supabase/require-admin";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +16,7 @@ const DOC_LABEL: Record<(typeof DOC_FIELDS)[number], string> = {
 export default async function AdminGoPage() {
   const { supabase } = await requireStaff();
 
-  const [{ data: appRows, error: appError }, { data: rideRows, error: rideError }, queueResult, captainResult, partnerResult] = await Promise.all([
+  const [{ data: appRows, error: appError }, { data: rideRows, error: rideError }, queueResult, captainResult] = await Promise.all([
     supabase
       .from("go_applications")
       .select("*, profile:profiles!go_applications_user_id_fkey(full_name, username, avatar_url)")
@@ -34,11 +33,6 @@ export default async function AdminGoPage() {
       .select("id, kind, fare, hire_hours, pickup_text, drop_text, scheduled_at, passenger:profiles!go_rides_passenger_id_fkey(full_name)")
       .eq("status", "requested").is("rider_id", null).order("created_at", { ascending: true }),
     supabase.from("go_applications").select("user_id, full_name").eq("role", "rider").eq("status", "approved").order("full_name"),
-    supabase
-      .from("partner_applications")
-      .select("id, full_name, phone, area, vehicle_type, commitment, note, created_at, status, admin_notes")
-      .order("created_at", { ascending: false })
-      .limit(200),
   ]);
 
   // Sign every private document link in ONE storage call (was one network call per photo).
@@ -92,11 +86,6 @@ export default async function AdminGoPage() {
 
   return (
     <div>
-      <BackLink href="/admin" label="Dashboard" className="mb-3" />
-      <h1 className="font-headline-xl text-headline-xl mb-2">Approvals</h1>
-      <p className="font-body-lg text-secondary mb-8">
-        Passengers waiting to book, captains waiting to ride, and partner leads. Approve or reject each one here. Reject needs a reason, and the member is notified in the app.
-      </p>
       {setupMissing ? (
         <p className="card-surface p-6 font-body-sm text-error">
           Ride booking database tables are not installed yet. Run the ride booking SQL in Supabase first.
@@ -111,8 +100,6 @@ export default async function AdminGoPage() {
           }))}
           captains={captainResult.data ?? []}
           assignmentError={queueResult.error?.message ?? captainResult.error?.message ?? null}
-          partners={(partnerResult.data ?? []) as AdminPartnerLead[]}
-          partnerNote={partnerResult.error ? partnerResult.error.message : null}
         />
       )}
     </div>
