@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { reviewInputError } from "@/lib/approval";
 import { requireStaff } from "@/lib/supabase/require-admin";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,8 +24,46 @@ export async function reviewGoApplication(applicationId: string, status: string,
       p_notes: notes.slice(0, 500),
     });
     if (error) return { error: error.message };
+    // One approval: approving a captain also approves her SheRides membership.
+    if (status === "approved") {
+      const admin = createAdminClient();
+      const { data: app } = await session.from("go_applications").select("user_id").eq("id", applicationId).maybeSingle();
+      if (admin && app?.user_id) await admin.from("profiles").update({ verified: true }).eq("id", app.user_id);
+    }
     revalidatePath("/admin/go");
     revalidatePath("/admin");
+    revalidatePath("/pending-approval");
+    return {};
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Could not save this review." };
+  }
+}
+
+/** New member waiting to join: approve, or reject with a reason she sees on her waiting screen. */
+export async function reviewMember(userId: string, status: "approved" | "rejected", reason: string) {
+  if (!UUID.test(userId) || (status !== "approved" && status !== "rejected")) return { error: "Invalid request." };
+  const note = reason.trim().slice(0, 500);
+  if (status === "rejected" && note.length < 2) return { error: "Write a short reason before rejecting." };
+  try {
+    const { profile } = await requireStaff();
+    const admin = createAdminClient();
+    if (!admin) return { error: "Member approval is not configured on this server." };
+    const { data: target } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
+    if (!target || target.role === "admin" || target.role === "moderator") return { error: "Invalid request." };
+    if (status === "approved") {
+      const { error } = await admin.from("profiles").update({ verified: true }).eq("id", userId);
+      if (error) return { error: error.message };
+    }
+    await admin.rpc("notify_member", {
+      target_user_id: userId,
+      actor: profile?.id ?? null,
+      note_kind: "member_review",
+      note_body: status === "approved" ? "approved your SheRides membership. Welcome!" : `did not approve your membership. ${note}`,
+      note_href: status === "approved" ? "/go" : "/pending-approval",
+    });
+    revalidatePath("/admin/go");
+    revalidatePath("/admin");
+    revalidatePath("/pending-approval");
     return {};
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Could not save this review." };

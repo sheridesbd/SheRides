@@ -1,4 +1,5 @@
-import { GoAdminBoard, type AdminGoApplication, type AdminGoRide } from "@/components/admin/GoAdminBoard";
+import { GoAdminBoard, type AdminGoApplication, type AdminGoRide, type AdminWaitingMember } from "@/components/admin/GoAdminBoard";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaff } from "@/lib/supabase/require-admin";
 
 export const dynamic = "force-dynamic";
@@ -83,6 +84,7 @@ export default async function AdminGoPage() {
   });
 
   const setupMissing = Boolean(appError || rideError);
+  const members = await loadWaitingMembers();
 
   return (
     <div>
@@ -94,6 +96,7 @@ export default async function AdminGoPage() {
       ) : (
         <GoAdminBoard
           applications={applications}
+          members={members}
           rides={rides}
           queue={(queueResult.data ?? []).map((ride) => ({
             ...ride, passenger: (Array.isArray(ride.passenger) ? ride.passenger[0] : ride.passenger)?.full_name,
@@ -104,4 +107,33 @@ export default async function AdminGoPage() {
       )}
     </div>
   );
+}
+
+/** New sign-ups whose membership is not approved yet (rejected ones are hidden). */
+async function loadWaitingMembers(): Promise<AdminWaitingMember[]> {
+  const admin = createAdminClient();
+  if (!admin) return [];
+  const { data: rows } = await admin
+    .from("profiles")
+    .select("id, full_name, created_at, role")
+    .eq("verified", false)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  const waiting = (rows ?? []).filter((row) => row.role !== "admin" && row.role !== "moderator");
+  if (!waiting.length) return [];
+  const ids = waiting.map((row) => row.id as string);
+  const [{ data: phones }, { data: rejected }] = await Promise.all([
+    admin.from("member_phones").select("user_id, phone").in("user_id", ids),
+    admin.from("notifications").select("user_id").eq("kind", "member_review").like("body", "did not approve%").in("user_id", ids),
+  ]);
+  const phoneOf = new Map((phones ?? []).map((row) => [row.user_id as string, row.phone as string]));
+  const rejectedIds = new Set((rejected ?? []).map((row) => row.user_id as string));
+  return waiting
+    .filter((row) => !rejectedIds.has(row.id as string))
+    .map((row) => ({
+      id: row.id as string,
+      full_name: (row.full_name as string) || "New member",
+      phone: phoneOf.get(row.id as string) ?? null,
+      created_at: row.created_at as string,
+    }));
 }

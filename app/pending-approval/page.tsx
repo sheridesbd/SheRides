@@ -33,6 +33,16 @@ export default async function PendingApprovalPage({ searchParams }: { searchPara
     redirect("/go");
   }
 
+  const { data: review } = await supabase
+    .from("notifications")
+    .select("body")
+    .eq("user_id", authData.user.id)
+    .eq("kind", "member_review")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const rejection = review?.body?.startsWith("did not approve") ? review.body.replace(/^did not approve your membership\.\s*/, "") : null;
+
   return (
     <PandaStandaloneFrame>
       <section className="w-full bg-surface-container-lowest rounded-xl shadow-premium p-8">
@@ -44,6 +54,11 @@ export default async function PendingApprovalPage({ searchParams }: { searchPara
         <p className="font-body-md text-secondary mb-6">
           Your account is in. A SheRides administrator still needs to approve you before you can book or give rides.
         </p>
+        {rejection && (
+          <p role="alert" className="mb-4 rounded-lg border border-error p-4 font-body-sm text-error">
+            Admin did not approve your account: {rejection}
+          </p>
+        )}
         <div className="rounded-lg bg-soft-off-white border border-surface-border p-4 mb-6">
           <p className="font-body-sm text-secondary">
             {captain

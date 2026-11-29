@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, reviewGoApplication } from "@/app/admin/go/actions";
+import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, reviewGoApplication, reviewMember } from "@/app/admin/go/actions";
 import { Icon } from "@/components/ui/Icon";
 import { KIND_LABEL, RIDE_STATUS_LABEL, formatTaka, type GoRideKind, type GoRideStatus } from "@/lib/go";
 
@@ -25,6 +25,8 @@ export type AdminGoApplication = {
   profile: { full_name: string; username: string; avatar_url: string | null } | null;
   docs: { label: string; url: string }[];
 };
+
+export type AdminWaitingMember = { id: string; full_name: string; phone: string | null; created_at: string };
 
 export type AdminGoRide = {
   id: string;
@@ -206,6 +208,63 @@ function PendingCard({ app }: { app: AdminGoApplication }) {
   );
 }
 
+function MemberCard({ member }: { member: AdminWaitingMember }) {
+  const router = useRouter();
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function act(status: "approved" | "rejected") {
+    setBusy(true);
+    setError(null);
+    const result = await reviewMember(member.id, status, reason);
+    setBusy(false);
+    if (result.error) setError(result.error);
+    else router.refresh();
+  }
+  return (
+    <article className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#1f1f24] p-4 text-[#e4e1e9]">
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="truncate text-lg font-bold">{member.full_name}</h3>
+          <p className="text-sm text-white/60">{member.phone ?? "No phone"} · New member</p>
+        </div>
+        <span className="shrink-0 text-xs text-white/50">{new Date(member.created_at).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}</span>
+      </div>
+      {reasonOpen && (
+        <textarea
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          maxLength={500}
+          rows={3}
+          autoFocus
+          aria-label={`Reason for rejecting ${member.full_name}`}
+          placeholder="Why are you rejecting? (she will see this)"
+          className="w-full rounded-xl border border-white/10 bg-[#0e0e13] px-3 py-2 text-sm"
+        />
+      )}
+      {error && <p className="text-sm text-[#ffb4ab]" role="alert">{error}</p>}
+      <div className="flex gap-2">
+        {reasonOpen ? (
+          <>
+            <button type="button" disabled={busy || reason.trim().length < 2} onClick={() => void act("rejected")} className="h-11 flex-1 rounded-full bg-[#ffb4ab] px-4 text-sm font-semibold text-[#3b0907] disabled:opacity-50">
+              {busy ? "Sending…" : "Reject & send reason"}
+            </button>
+            <button type="button" disabled={busy} onClick={() => setReasonOpen(false)} className="h-11 rounded-full border border-white/15 px-4 text-sm">Cancel</button>
+          </>
+        ) : (
+          <>
+            <button type="button" disabled={busy} onClick={() => void act("approved")} className="h-11 flex-1 rounded-full bg-gradient-to-br from-[#A855F7] to-[#6366F1] px-4 text-sm font-semibold text-white disabled:opacity-50">
+              {busy ? "Saving…" : "Approve"}
+            </button>
+            <button type="button" disabled={busy} onClick={() => setReasonOpen(true)} className="h-11 flex-1 rounded-full border border-[#ffb4ab] px-4 text-sm font-semibold text-[#ffb4ab]">Reject</button>
+          </>
+        )}
+      </div>
+    </article>
+  );
+}
+
 function RiderDetail({ app, rides, onBack }: { app: AdminGoApplication; rides: AdminGoRide[]; onBack: () => void }) {
   const done = rides.filter((r) => r.status === "completed");
   const rated = done.filter((r) => r.rider_rating != null);
@@ -329,12 +388,14 @@ function RideAssignment({ ride, captains }: { ride: QueuedRide; captains: Approv
 
 export function GoAdminBoard({
   applications,
+  members,
   rides,
   queue,
   captains,
   assignmentError,
 }: {
   applications: AdminGoApplication[];
+  members: AdminWaitingMember[];
   rides: AdminGoRide[];
   queue: QueuedRide[];
   captains: ApprovedCaptain[];
@@ -362,7 +423,7 @@ export function GoAdminBoard({
   const rideCount = queue.length + live.length;
 
   const tabs: { id: Tab; label: string; n: number }[] = [
-    { id: "pending", label: "Pending", n: pending.length },
+    { id: "pending", label: "Pending", n: pending.length + members.length },
     { id: "riders", label: "Riders", n: team.length },
     { id: "rides", label: "Rides", n: rideCount },
   ];
@@ -388,8 +449,11 @@ export function GoAdminBoard({
       </div>
 
       {tab === "pending" &&
-        (pending.length ? (
-          pending.map((app) => <PendingCard key={app.id} app={app} />)
+        (pending.length + members.length ? (
+          <>
+            {pending.map((app) => <PendingCard key={app.id} app={app} />)}
+            {members.map((member) => <MemberCard key={member.id} member={member} />)}
+          </>
         ) : (
           <p className="rounded-2xl bg-[#1f1f24] p-8 text-center text-sm text-white/60">No pending applications.</p>
         ))}
