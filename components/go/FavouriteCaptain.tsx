@@ -96,12 +96,18 @@ export function FavouriteCaptain({ riderId, name }: { riderId: string; name: str
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <button type="button" onClick={() => void toggle()} disabled={busy} aria-pressed={saved} className="btn btn-ghost h-10 min-h-10 px-3 text-xs">
-        <Icon name="favorite" filled={saved} size={18} className={saved ? "text-[#f4b8d4]" : ""} />
+    <div className="flex flex-col items-start gap-1">
+      <button
+        type="button"
+        onClick={() => void toggle()}
+        disabled={busy}
+        aria-pressed={saved}
+        className="inline-flex h-7 items-center gap-1 rounded-full border border-[#e4d8ff] bg-white px-2.5 text-[11px] font-semibold text-[#7044f5]"
+      >
+        <Icon name="favorite" filled={saved} size={14} className={saved ? "text-[#e0468f]" : "text-[#9a8cc0]"} />
         {saved ? t("fav.saved") : t("fav.save")}
       </button>
-      {note && <p className="max-w-[14rem] text-right text-xs text-white/55">{note}</p>}
+      {note && <p className="max-w-[14rem] text-xs text-tertiary">{note}</p>}
     </div>
   );
 }
