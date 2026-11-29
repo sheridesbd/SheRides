@@ -44,6 +44,20 @@ function alreadyRegistered(message: string) {
   return lower.includes("already registered") || lower.includes("already been registered") || lower.includes("user already exists") || lower.includes("phone taken") || lower.includes("duplicate key") || lower.includes("unique constraint");
 }
 
+/** Password sign-in, also used when someone signs up again with a number that already has an account. */
+async function passwordSignIn(identifier: string, password: string): Promise<string | null> {
+  const supabase = createClient(); if (!supabase) return "Supabase is not configured.";
+  const parsed = parseMemberIdentifier(identifier); if (!parsed) return "Enter a Bangladesh mobile number or your email.";
+  const { error } = await supabase.auth.signInWithPassword({ email: authEmailForIdentifier(parsed), password });
+  if (!error || parsed.kind !== "phone" || !/invalid login credentials/i.test(error.message)) return error?.message ?? null;
+  // Members who linked a real email (for free password reset) log in with that address now.
+  const { data: linkedEmail, error: lookupError } = await supabase.rpc("member_login_email", { p_phone: parsed.value, p_password: password });
+  if (lookupError) return /too many/i.test(lookupError.message) ? lookupError.message : error.message;
+  if (typeof linkedEmail !== "string" || !linkedEmail) return error.message;
+  const retry = await supabase.auth.signInWithPassword({ email: linkedEmail, password });
+  return retry.error?.message ?? null;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Rider | null>(null);
   const [loading, setLoading] = useState(true);
@@ -109,16 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await mapUser(user.id, updates.fullName ?? user.fullName); return null;
     },
     async signIn(identifier, password) {
-      const supabase = createClient(); if (!supabase) return "Supabase is not configured.";
-      const parsed = parseMemberIdentifier(identifier); if (!parsed) return "Enter a Bangladesh mobile number or your email.";
-      const { error } = await supabase.auth.signInWithPassword({ email: authEmailForIdentifier(parsed), password });
-      if (!error || parsed.kind !== "phone" || !/invalid login credentials/i.test(error.message)) return error?.message ?? null;
-      // Members who linked a real email (for free password reset) log in with that address now.
-      const { data: linkedEmail, error: lookupError } = await supabase.rpc("member_login_email", { p_phone: parsed.value, p_password: password });
-      if (lookupError) return /too many/i.test(lookupError.message) ? lookupError.message : error.message;
-      if (typeof linkedEmail !== "string" || !linkedEmail) return error.message;
-      const retry = await supabase.auth.signInWithPassword({ email: linkedEmail, password });
-      return retry.error?.message ?? null;
+      return passwordSignIn(identifier, password);
     },
     async signUp(fullName, identifier, password, dateOfBirth) {
       const supabase = createClient();
@@ -131,10 +136,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const phone = parsed.kind === "phone" ? parsed.value : null;
-      const duplicate = phone ? "This mobile number is already registered. Sign in instead." : "This email is already registered. Sign in instead.";
+      // Already has an account (e.g. reinstalled the app): the same details simply open her old account.
+      const reopen = async () => {
+        const failed = await passwordSignIn(identifier, password);
+        return failed
+          ? { error: `${phone ? "এই নম্বরে" : "এই email এ"} আগেই SheRides account আছে। আগের password টা দিন, আপনার আগের account খুলে যাবে।` }
+          : {};
+      };
       if (phone) {
         const { data: taken } = await supabase.rpc("is_member_phone_taken", { p_phone: phone });
-        if (taken === true) return { error: duplicate };
+        if (taken === true) return reopen();
       }
 
       const username = phone ?? `member_${crypto.randomUUID()}`;
@@ -146,7 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           emailRedirectTo: `${siteOrigin()}/auth/callback`,
         },
       });
-      if (error) return { error: alreadyRegistered(error.message) ? duplicate : error.message };
+      if (error) return alreadyRegistered(error.message) ? reopen() : { error: error.message };
       if (!data.session) return { confirmationRequired: true };
 
       if (phone) {

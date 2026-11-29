@@ -1,9 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { LoginPanel } from "@/components/auth/LoginPanel";
 import { SignupPanel } from "@/components/auth/SignupPanel";
 import { ApplyForm } from "@/components/go/ApplyForm";
 import { GoHub } from "@/components/go/GoHub";
@@ -16,12 +14,6 @@ import "./public-app.css";
 export function PublicApp() {
   const params = useSearchParams();
   const { user, loading, refreshUser, signOut } = useAuth();
-  // Installed app (home-screen): first open asks for sign-up once; the session then stays on this phone.
-  const [installed, setInstalled] = useState(false);
-  useEffect(() => {
-    const nav = navigator as Navigator & { standalone?: boolean };
-    setInstalled(window.matchMedia("(display-mode: standalone)").matches || Boolean(nav.standalone));
-  }, []);
   const flow = params.get("flow");
   const step = params.get("step");
   const trip = params.get("trip");
@@ -76,22 +68,7 @@ export function PublicApp() {
       <div className={`public-panel ${approved && flow === "partner" && !step && !trip ? "public-panel-wide" : ""}`}>
         <Link className="public-back" href={back}><Icon name="arrow_back" size={18} /> Back</Link>
         {loading ? <p role="status">Loading…</p> : !user ? (
-          step === "signup" || (installed && step !== "login") ? (
-            <>
-              {installed && (
-                <>
-                  <Link className="public-action public-light mb-3" href={`${hubHref}&step=login`}>
-                    <span className="public-action-icon public-icon-violet"><Icon name="login" size={22} /></span>
-                    আগে থেকেই account আছে? Sign in
-                  </Link>
-                  <p className="install-card mb-4 text-sm" role="note">
-                    <b>নতুন হলে একবার Sign up করুন।</b> এরপর এই ফোনে SheRides খুললেই সরাসরি ঢুকে যাবেন।
-                  </p>
-                </>
-              )}
-              <SignupPanel flow={flow} returnTo={returnTo} />
-            </>
-          ) : <LoginPanel flow={flow} returnTo={returnTo} />
+          <SignupPanel flow={flow} returnTo={returnTo} />
         ) : !approved && flow === "partner" ? (
           step === "apply" ? <ApplyForm key="rider" role="rider" /> : <GoHub key={`partner:${params.get("submitted") ?? ""}`} flow="partner" />
         ) : !approved ? (
