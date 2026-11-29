@@ -22,6 +22,32 @@ import {
 } from "@/lib/go";
 import { createClient } from "@/lib/supabase/client";
 import { FavouriteCaptain } from "@/components/go/FavouriteCaptain";
+
+/** Real face photo (from her verification selfie); tap to see it big. */
+function PersonPhoto({ url, fallback, name }: { url: string | null; fallback: string | null | undefined; name: string }) {
+  const [big, setBig] = useState(false);
+  if (!url) {
+    return (
+      <span className="avatar-ring h-16 w-16 shrink-0 overflow-hidden rounded-2xl">
+        <Avatar src={fallback ?? null} alt={name} size={64} className="h-full w-full" />
+      </span>
+    );
+  }
+  return (
+    <>
+      <button type="button" onClick={() => setBig(true)} className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl ring-2 ring-[#c9b6ff]" aria-label={`${name} এর ছবি বড় করে দেখুন`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={url} alt={name} className="h-full w-full object-cover" />
+      </button>
+      {big && (
+        <button type="button" onClick={() => setBig(false)} className="fixed inset-0 z-[1100] grid place-items-center bg-black/80 p-6" aria-label="Close photo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={name} className="max-h-[80vh] max-w-full rounded-3xl object-contain" />
+        </button>
+      )}
+    </>
+  );
+}
 import { LiveRideBoard, RideRating } from "@/components/go/RideFollowup";
 import { RideChat } from "@/components/go/RideChat";
 import { RideReceipt } from "@/components/go/RideReceipt";
@@ -45,6 +71,18 @@ export function RideDetails({ id }: { id: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [stops, setStops] = useState<{ id: string; label: string }[]>([]);
+  const [facePhoto, setFacePhoto] = useState<string | null>(null);
+  const riderOnRide = ride?.rider_id ?? null;
+  useEffect(() => {
+    setFacePhoto(null);
+    if (!riderOnRide) return;
+    let gone = false;
+    void fetch(`/api/go/ride-photo?ride=${id}`)
+      .then((r) => r.json() as Promise<{ url?: string | null }>)
+      .then((d) => { if (!gone) setFacePhoto(d.url ?? null); })
+      .catch(() => undefined);
+    return () => { gone = true; };
+  }, [id, riderOnRide]);
 
   const isPassenger = Boolean(ride && user && ride.passenger_id === user.id);
   const isRider = Boolean(ride && user && ride.rider_id === user.id);
@@ -204,27 +242,27 @@ export function RideDetails({ id }: { id: string }) {
       )}
 
       {rider && (isPassenger || ride.status !== "requested") && (
-        <div className="card-surface p-5 flex items-center gap-4">
-          <span className="avatar-ring w-14 h-14 rounded-full overflow-hidden shrink-0">
-            <Avatar src={rider.avatar_url} alt={rider.full_name} size={56} className="w-full h-full" />
-          </span>
-          <div className="flex-1 min-w-0">
-            <p className="font-label-lg flex items-center gap-1">{rider.full_name} <Icon name="verified" filled size={18} className="text-accent-magenta" /></p>
-            <p className="font-body-sm text-secondary">{rider.bike_model} · <span className="font-bold">{rider.bike_plate}</span></p>
-            <p className="font-body-sm text-tertiary">{rider.rating != null ? `★ ${rider.rating}` : "New rider"} · {rider.completed_rides} rides</p>
+        <div className="card-surface flex items-center gap-3 p-4">
+          <PersonPhoto url={facePhoto} fallback={rider.avatar_url} name={rider.full_name} />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1 text-[17px] font-bold leading-tight">
+              <span className="truncate">{rider.full_name}</span>
+              <Icon name="verified" filled size={18} className="shrink-0 text-accent-magenta" />
+            </p>
+            <p className="mt-0.5 truncate text-sm text-secondary">{rider.bike_model}</p>
+            <p className="mt-1 inline-block rounded-md bg-[#f1ebff] px-2 py-0.5 font-mono text-[13px] font-bold tracking-wide text-[#2f2347]">{rider.bike_plate}</p>
+            <p className="mt-1 text-xs text-tertiary">{rider.rating != null ? `★ ${rider.rating}` : "New rider"} · {rider.completed_rides} rides</p>
           </div>
           {isPassenger && ride.rider_id && <FavouriteCaptain riderId={ride.rider_id} name={rider.full_name} />}
         </div>
       )}
 
       {isRider && passenger && (
-        <div className="card-surface p-5 flex items-center gap-4">
-          <span className="avatar-ring w-14 h-14 rounded-full overflow-hidden shrink-0">
-            <Avatar src={passenger.avatar_url} alt={passenger.full_name} size={56} className="w-full h-full" />
-          </span>
-          <div className="flex-1">
-            <p className="font-label-caps text-label-caps text-tertiary">PASSENGER</p>
-            <p className="font-label-lg">{passenger.full_name}</p>
+        <div className="card-surface flex items-center gap-3 p-4">
+          <PersonPhoto url={facePhoto} fallback={passenger.avatar_url} name={passenger.full_name} />
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-tertiary">Passenger</p>
+            <p className="truncate text-[17px] font-bold leading-tight">{passenger.full_name}</p>
           </div>
         </div>
       )}
