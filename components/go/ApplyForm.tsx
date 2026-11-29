@@ -132,7 +132,7 @@ export function ApplyForm({ role }: { role: GoRole }) {
   const { user } = useAuth();
 
   const [fullName, setFullName] = useState(user?.fullName ?? "");
-  const [nid, setNid] = useState("");
+  const [nid, setNid] = useState(() => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("nid")?.replace(/\D/g, "").slice(0, 17) ?? ""));
   const [emergencyName, setEmergencyName] = useState("");
   const [emergencyPhone, setEmergencyPhone] = useState("");
   const [nidFront, setNidFront] = useState<File | null>(null);
@@ -236,6 +236,13 @@ export function ApplyForm({ role }: { role: GoRole }) {
         save: async (payload) => {
           const { error: rpcError } = await supabase.rpc("go_submit_application", payload);
           if (!rpcError) return;
+          // A new captain is not a member yet: the server saves her application with the same checks.
+          if (/membership must be approved/i.test(rpcError.message ?? "")) {
+            const res = await fetch("/api/go/rider-apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+            const out = (await res.json().catch(() => ({}))) as { error?: string };
+            if (!res.ok) throw new Error(out.error ?? "Could not save your application.");
+            return;
+          }
           // Database not yet migrated for brand/chassis: save with the original fields so the
           // application is never lost; the brand is kept inside the model text.
           if (rpcError.code !== "PGRST202") throw rpcError;

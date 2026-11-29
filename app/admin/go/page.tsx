@@ -130,12 +130,22 @@ async function loadWaitingMembers(): Promise<AdminWaitingMember[]> {
   ]);
   const phoneOf = new Map((phones ?? []).map((row) => [row.user_id as string, row.phone as string]));
   const rejectedIds = new Set([...(rejected ?? []), ...(captains ?? [])].map((row) => row.user_id as string));
-  return waiting
-    .filter((row) => !rejectedIds.has(row.id as string))
-    .map((row) => ({
-      id: row.id as string,
-      full_name: (row.full_name as string) || "New member",
-      phone: phoneOf.get(row.id as string) ?? null,
-      created_at: row.created_at as string,
-    }));
+  const shown = waiting.filter((row) => !rejectedIds.has(row.id as string));
+  // Passenger selfie (taken once on her first open) so staff can see she is a woman.
+  const selfies = await Promise.all(
+    shown.map(async (row) => {
+      const { data } = await admin.auth.admin.getUserById(row.id as string);
+      const path = data.user?.user_metadata?.selfie_path as string | undefined;
+      if (!path) return null;
+      const { data: signed } = await admin.storage.from("verifications").createSignedUrl(path, 600);
+      return signed?.signedUrl ?? null;
+    })
+  );
+  return shown.map((row, i) => ({
+    id: row.id as string,
+    full_name: (row.full_name as string) || "New member",
+    phone: phoneOf.get(row.id as string) ?? null,
+    created_at: row.created_at as string,
+    selfie: selfies[i],
+  }));
 }
