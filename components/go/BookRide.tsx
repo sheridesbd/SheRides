@@ -14,6 +14,7 @@ import {
   type GoService,
 } from "@/lib/go";
 import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/lib/auth-context";
 import { compressImage } from "@/lib/storage";
 import { PlaceInput } from "./PlaceInput";
 
@@ -100,6 +101,8 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeTrip, setActiveTrip] = useState<string | null>(null);
+  const { user } = useAuth();
 
   const km = useMemo(() => (pickup && drop ? roadKm(pickup, drop) : null), [pickup, drop]);
 
@@ -129,6 +132,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
 
   async function submit() {
     setError(null);
+    setActiveTrip(null);
     if (!pickup) return setError("Set a pickup point, or allow location access.");
     if (kind !== "hire" && !drop) return setError("Choose where you are going from the suggestions.");
     if (kind === "scheduled" && !when) return setError("Choose a pickup date and time.");
@@ -148,9 +152,31 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
       p_payment: payment,
       p_note: note || null,
     };
-    let result = await supabase.rpc("go_request_ride", { ...payload, p_service: service });
-    if (result.error && serviceRpcMissing(result.error.message)) {
-      result = await supabase.rpc("go_request_ride", payload);
+    const send = async () => {
+      let r = await supabase.rpc("go_request_ride", { ...payload, p_service: service });
+      if (r.error && serviceRpcMissing(r.error.message)) r = await supabase.rpc("go_request_ride", payload);
+      return r;
+    };
+    let result = await send();
+    if (result.error && /already have an active ride/i.test(result.error.message ?? "") && user) {
+      // Her own older "Ride now" request that no rider took: close it after 15 minutes so she can book again.
+      const { data: open } = await supabase
+        .from("go_rides")
+        .select("id, status, rider_id, created_at")
+        .eq("passenger_id", user.id)
+        .eq("kind", "now")
+        .in("status", ["requested", "accepted", "in_progress"]);
+      const stale = (open ?? []).filter((r) => r.status === "requested" && !r.rider_id && Date.now() - new Date(r.created_at as string).getTime() > 15 * 60 * 1000);
+      for (const r of stale) await supabase.rpc("go_cancel_ride", { p_ride_id: r.id, p_reason: "No rider in 15 minutes" });
+      if (stale.length && stale.length === (open ?? []).length) {
+        result = await send();
+      } else {
+        const live = (open ?? []).find((r) => !stale.includes(r));
+        setBusy(false);
+        setActiveTrip(live ? String(live.id) : null);
+        setError("আপনার একটা ride এখনো চলছে। আগে ওটা দেখুন বা cancel করুন, তারপর নতুন ride নিন।");
+        return;
+      }
     }
     if (result.error || !result.data) {
       setBusy(false);
@@ -286,7 +312,14 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
           Hire request সরাসরি confirm হয় না। SheRides admin বা moderator ভাড়া ঠিক করে captain দিয়ে দেবেন, তখন notification পাবেন।
         </p>
       )}
-      {error && <p className="rounded-2xl bg-[#ffeef3] px-4 py-3 text-sm text-[#a82144]" role="alert">{error}</p>}
+      {error && (
+        <p className="rounded-2xl bg-[#ffeef3] px-4 py-3 text-sm text-[#a82144]" role="alert">
+          {error}
+          {activeTrip && (
+            <a href={`/?flow=ride&trip=${activeTrip}`} className="mt-2 block font-semibold text-[#7044f5] underline">চলমান ride টা দেখুন →</a>
+          )}
+        </p>
+      )}
 
       {/* Sticky request bar */}
       <div className="sr-request-bar">
