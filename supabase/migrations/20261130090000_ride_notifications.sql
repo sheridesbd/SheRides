@@ -142,6 +142,9 @@ drop policy if exists "Members see their own devices" on public.push_subscriptio
 create policy "Members see their own devices" on public.push_subscriptions
   for select to authenticated using (user_id = (select auth.uid()));
 revoke insert, update, delete on public.push_subscriptions from anon, authenticated;
+-- Stated explicitly: newer Supabase projects no longer grant table access by default.
+grant select on public.push_subscriptions to authenticated;
+grant select, insert, update, delete on public.push_subscriptions to service_role;
 
 create or replace function public.go_save_push_subscription(p_endpoint text, p_p256dh text, p_auth text, p_user_agent text)
 returns void language plpgsql security definer set search_path = '' as $$
