@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth-context";
@@ -16,7 +15,6 @@ export function SignupPanel({ flow, returnTo }: { flow: "partner" | "ride"; retu
   const router = useRouter();
   const params = useSearchParams();
   const destination = returnTo ?? `/?flow=${flow}`;
-  const loginHref = `${destination}&step=login`;
   const [fullName, setFullName] = useState("");
   const [identifier, setIdentifier] = useState(() => params.get("phone") ?? "");
   const [password, setPassword] = useState("");
@@ -40,7 +38,7 @@ export function SignupPanel({ flow, returnTo }: { flow: "partner" | "ride"; retu
       <div className="w-full">
         <h1 className="mb-1 text-2xl font-bold leading-tight text-white sm:text-3xl">Welcome to SheRides!</h1>
         <p className="mb-6 text-sm text-white/70">
-          Create your account with your email or mobile number. An administrator will approve you before you can ride.
+          একবার sign up করুন, এরপর আর কখনো sign in লাগবে না। আগে account থাকলে একই নম্বর আর password দিন, আগের account খুলে যাবে।
         </p>
         {confirmationRequired ? (
           <p className="rounded-xl bg-white/10 p-4 text-sm text-white/90" role="status">
@@ -219,12 +217,6 @@ export function SignupPanel({ flow, returnTo }: { flow: "partner" | "ride"; retu
             {busy ? "Creating account..." : "Sign Up"}
           </DustumiSubmitButton>
         </form>}
-        <p className="mt-6 text-sm text-white/70">
-          Already a member?{" "}
-          <Link href={loginHref} className="font-label-lg text-[#dfc7ff]">
-            Sign In
-          </Link>
-        </p>
       </div>
     </AuthScene>
   );
