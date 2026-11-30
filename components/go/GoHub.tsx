@@ -133,6 +133,15 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
         <h1 className="text-2xl font-bold">Rider Mode</h1>
         {notices}
         {apps && canRide && <RiderMode />}
+        {apps && !canRide && (
+          <section className="card-surface p-5 flex items-start gap-3" aria-label="bKash number locked">
+            <Icon name="account_balance_wallet" />
+            <div>
+              <p className="font-label-lg">Amar personal bKash</p>
+              <p className="font-body-sm text-secondary">Rider approve hole ekhane tomar personal bKash number add korte parbe, jate passenger bKash-e fare pathate pare.</p>
+            </div>
+          </section>
+        )}
         {apps && !canRide && (rider ? <ApplyCard role="rider" app={rider} /> : <div className="card-surface p-6"><RiderStart /></div>)}
       </div>
     );
