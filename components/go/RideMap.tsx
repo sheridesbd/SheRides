@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import { roadRoute, type GoPlace, type RoadRoute } from "@/lib/go";
-import { DHAKA, VECTOR_STYLE, baseLayer, hasWebGL, loadLeaflet, pinIcon } from "./leaflet-loader";
+import { DHAKA, VECTOR_STYLE, hasWebGL, loadLeaflet, pinIcon, tileLayer } from "./leaflet-loader";
 import { RouteUpMap } from "./RouteUpMap";
 import { useMyPosition } from "@/hooks/useMyPosition";
 
@@ -37,7 +37,8 @@ function LeafletRideMap({ pickup, drop, rider = null, me = null }: { pickup: GoP
       libRef.current = L;
       const map = L.map(box.current, { zoomControl: false, attributionControl: true }).setView([DHAKA.lat, DHAKA.lng], 12);
       map.attributionControl.setPrefix(false);
-      void baseLayer(L, "street").then((layer) => { if (!cancelled) layer.addTo(map); });
+      // Plain picture tiles: light and reliable on any phone, so this is also the safety net.
+      tileLayer(L, "street").addTo(map);
       layerRef.current = L.layerGroup().addTo(map);
       mapRef.current = map;
       setReady(true);
@@ -116,6 +117,7 @@ export function RideMap(props: { pickup: GoPlace | null; drop: GoPlace | null; r
   const mine = useMyPosition(showMe);
   const me = mine ? { label: "You", lat: mine.lat, lng: mine.lng } : null;
   const [webgl, setWebgl] = useState<boolean | null>(null);
+  const [vectorFailed, setVectorFailed] = useState(false);
   useEffect(() => setWebgl(hasWebGL()), []);
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -128,7 +130,7 @@ export function RideMap(props: { pickup: GoPlace | null; drop: GoPlace | null; r
   return (
     // Small on the ride screen; one tap opens the whole map, ✕ makes it small again.
     <div className={full ? "fixed inset-0 z-[1000] bg-white p-2 pt-[max(0.5rem,env(safe-area-inset-top))]" : "relative h-full"}>
-      {webgl ? <RouteUpMap {...mapProps} me={me} styleUrl={VECTOR_STYLE} /> : <LeafletRideMap {...mapProps} me={me} />}
+      {webgl && !vectorFailed ? <RouteUpMap {...mapProps} me={me} styleUrl={VECTOR_STYLE} onFail={() => setVectorFailed(true)} /> : <LeafletRideMap {...mapProps} me={me} />}
       {full ? (
         <button
           type="button"

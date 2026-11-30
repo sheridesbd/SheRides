@@ -7,7 +7,7 @@ import type * as Leaflet from "leaflet";
 import { Icon } from "@/components/ui/Icon";
 import { reversePlace, searchPlaces, type GoPlace } from "@/lib/go";
 import { requestRiderLocation, locationErrorMessage } from "@/lib/geolocation";
-import { DHAKA, baseLayer, loadLeaflet, type MapLayer } from "./leaflet-loader";
+import { DHAKA, loadLeaflet, tileLayer, type MapLayer } from "./leaflet-loader";
 
 /**
  * Full-screen "choose on map". Rendered into <body> so it always covers the whole screen
@@ -97,11 +97,11 @@ export function MapPicker({ start, title, onPick, onClose }: { start: GoPlace | 
     const map = mapRef.current;
     if (!L || !map || !ready) return;
     let cancelled = false;
-    void baseLayer(L, layer).then((next) => {
-      if (cancelled) return;
+    // Plain picture tiles load fast on any phone; the heavy vector style is not needed to drop a pin.
+    if (!cancelled) {
       tilesRef.current?.remove();
-      tilesRef.current = next.addTo(map);
-    });
+      tilesRef.current = tileLayer(L, layer).addTo(map);
+    }
     return () => {
       cancelled = true;
     };

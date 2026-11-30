@@ -6,7 +6,7 @@ import type * as MapLibre from "maplibre-gl";
 import { roadRoute, type GoPlace, type RoadRoute } from "@/lib/go";
 import { DHAKA } from "./leaflet-loader";
 
-type Props = { pickup: GoPlace | null; drop: GoPlace | null; rider?: GoPlace | null; me?: GoPlace | null; styleUrl: string };
+type Props = { pickup: GoPlace | null; drop: GoPlace | null; rider?: GoPlace | null; me?: GoPlace | null; styleUrl: string; onFail?: () => void };
 
 function meDot() {
   const el = document.createElement("div");
@@ -36,12 +36,14 @@ function pin(kind: "pickup" | "drop" | "rider", label: string) {
  * Ride map that faces the way she travels: pickup at the bottom, destination ahead at the top.
  * Two fingers turn or tilt it; the compass button turns it back. Street names always stay upright.
  */
-export function RouteUpMap({ pickup, drop, rider = null, me = null, styleUrl }: Props) {
+export function RouteUpMap({ pickup, drop, rider = null, me = null, styleUrl, onFail }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibre.Map | null>(null);
   const libRef = useRef<typeof MapLibre | null>(null);
   const markersRef = useRef<MapLibre.Marker[]>([]);
   const meRef = useRef<MapLibre.Marker | null>(null);
+  const onFailRef = useRef(onFail);
+  useEffect(() => { onFailRef.current = onFail; }, [onFail]);
   const [ready, setReady] = useState(false);
   const [turned, setTurned] = useState(false);
   const [route, setRoute] = useState<RoadRoute | null>(null);
@@ -58,6 +60,7 @@ export function RouteUpMap({ pickup, drop, rider = null, me = null, styleUrl }: 
 
   useEffect(() => {
     let cancelled = false;
+    const cleanups: Array<() => void> = [];
     void (async () => {
       const mod = await import("maplibre-gl");
       const lib = ((mod as unknown as { default?: typeof MapLibre }).default ?? mod) as typeof MapLibre;
@@ -72,6 +75,17 @@ export function RouteUpMap({ pickup, drop, rider = null, me = null, styleUrl }: 
         attributionControl: { compact: true },
         pitchWithRotate: false,
       });
+      // The box changes size when the map opens full screen; MapLibre does not notice that by itself.
+      let observer: ResizeObserver | undefined;
+      if (typeof ResizeObserver !== "undefined") {
+        observer = new ResizeObserver(() => map.resize());
+        observer.observe(box.current);
+      }
+      cleanups.push(() => observer?.disconnect());
+      // If the style or tiles do not arrive in time (slow data, blocked host, old phone), hand over to the light map.
+      const failTimer = window.setTimeout(() => { if (!cancelled) onFailRef.current?.(); }, 9000);
+      cleanups.push(() => window.clearTimeout(failTimer));
+      map.once("idle", () => window.clearTimeout(failTimer));
       // Only a turn made by her fingers shows the "face destination" button.
       map.on("rotate", (e) => { if ((e as { originalEvent?: Event }).originalEvent) setTurned(true); });
       map.on("load", () => {
@@ -80,11 +94,13 @@ export function RouteUpMap({ pickup, drop, rider = null, me = null, styleUrl }: 
         map.addLayer({ id: "sr-route-casing", type: "line", source: "sr-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 9 } });
         map.addLayer({ id: "sr-route-line", type: "line", source: "sr-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#7244f2", "line-width": 5 } });
         mapRef.current = map;
+        map.resize();
         setReady(true);
       });
-    })();
+    })().catch(() => { if (!cancelled) onFailRef.current?.(); });
     return () => {
       cancelled = true;
+      for (const fn of cleanups) fn();
       mapRef.current?.remove();
       mapRef.current = null;
     };
@@ -94,6 +110,7 @@ export function RouteUpMap({ pickup, drop, rider = null, me = null, styleUrl }: 
     const lib = libRef.current;
     const map = mapRef.current;
     if (!lib || !map) return;
+    map.resize();
     const pts: [number, number][] = [];
     for (const p of [pickup, drop, rider]) if (p) pts.push([p.lng, p.lat]);
     if (route) for (const [lat, lng] of route.points) pts.push([lng, lat]);
