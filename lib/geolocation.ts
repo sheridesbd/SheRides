@@ -1,13 +1,34 @@
+/**
+ * Reads the phone's real, current position. Never reuses a cached fix (maximumAge 0) and keeps
+ * listening for a few seconds so the first rough network guess is replaced by a proper GPS fix.
+ */
 export function requestRiderLocation() {
   return new Promise<GeolocationPosition>((resolve, reject) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       return reject(new Error("Location is not supported on this device."));
     }
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: true,
-      timeout: 15000,
-      maximumAge: 30000,
-    });
+    let best: GeolocationPosition | null = null;
+    let done = false;
+    let watchId = 0;
+    let timer = 0;
+    const finish = (error?: unknown) => {
+      if (done) return;
+      done = true;
+      navigator.geolocation.clearWatch(watchId);
+      window.clearTimeout(timer);
+      if (best) resolve(best);
+      else reject(error ?? new Error("Location timed out."));
+    };
+    watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        if (!best || pos.coords.accuracy <= best.coords.accuracy) best = pos;
+        if (pos.coords.accuracy <= 40) finish();
+      },
+      (err) => finish(err),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+    // Take the best fix we have after 7 seconds; give up after 20 if nothing arrived.
+    timer = window.setTimeout(() => (best ? finish() : (timer = window.setTimeout(() => finish({ code: 3 }), 13000))), 7000);
   });
 }
 

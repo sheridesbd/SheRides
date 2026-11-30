@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import type * as Leaflet from "leaflet";
 import { Icon } from "@/components/ui/Icon";
 import { reversePlace, searchPlaces, type GoPlace } from "@/lib/go";
+import { requestRiderLocation, locationErrorMessage } from "@/lib/geolocation";
 import { DHAKA, baseLayer, loadLeaflet, type MapLayer } from "./leaflet-loader";
 
 /**
@@ -24,6 +25,32 @@ export function MapPicker({ start, title, onPick, onClose }: { start: GoPlace | 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GoPlace[]>([]);
   const [centerLabel, setCenterLabel] = useState<string>("");
+  const meRef = useRef<{ dot: Leaflet.CircleMarker; ring: Leaflet.Circle } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locNote, setLocNote] = useState<string | null>(null);
+
+  /** Marks the phone's real position (blue dot + accuracy circle) and, when asked, moves the map there. */
+  async function showMe(move: boolean) {
+    setLocating(true);
+    setLocNote(null);
+    try {
+      const pos = await requestRiderLocation();
+      const L = libRef.current;
+      const map = mapRef.current;
+      if (!L || !map) return;
+      const ll: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+      meRef.current?.dot.remove();
+      meRef.current?.ring.remove();
+      const ring = L.circle(ll, { radius: Math.min(pos.coords.accuracy, 500), color: "#7044f5", weight: 1, fillColor: "#7044f5", fillOpacity: 0.12, interactive: false }).addTo(map);
+      const dot = L.circleMarker(ll, { radius: 8, color: "#ffffff", weight: 3, fillColor: "#2f6bff", fillOpacity: 1, interactive: false }).addTo(map);
+      meRef.current = { dot, ring };
+      if (move) map.flyTo(ll, 18);
+    } catch (err) {
+      setLocNote(locationErrorMessage(err));
+    } finally {
+      setLocating(false);
+    }
+  }
 
   useEffect(() => {
     setMounted(true);
@@ -54,6 +81,7 @@ export function MapPicker({ start, title, onPick, onClose }: { start: GoPlace | 
       });
       mapRef.current = map;
       setReady(true);
+      void showMe(!start);
       window.setTimeout(() => map.invalidateSize(), 50);
       map.fire("moveend");
     });
@@ -106,11 +134,7 @@ export function MapPicker({ start, title, onPick, onClose }: { start: GoPlace | 
   }
 
   function locateMe() {
-    navigator.geolocation?.getCurrentPosition(
-      (pos) => mapRef.current?.flyTo([pos.coords.latitude, pos.coords.longitude], 18),
-      () => undefined,
-      { enableHighAccuracy: true, timeout: 10000 },
-    );
+    void showMe(true);
   }
 
   if (!mounted) return null;
@@ -163,7 +187,7 @@ export function MapPicker({ start, title, onPick, onClose }: { start: GoPlace | 
         <span className="sr-pin sr-pin-drop sr-pin-center pointer-events-none" aria-hidden="true"><span /></span>
         <div className="absolute left-3 top-3 z-[500] flex flex-col gap-2">
           <button type="button" onClick={locateMe} className="sr-map-chip">
-            <Icon name="my_location" size={18} /> আমার location
+            <Icon name="my_location" size={18} /> {locating ? "location খুঁজছি…" : "আমার location"}
           </button>
           <div className="sr-map-chip p-1">
             {(["street", "satellite"] as MapLayer[]).map((l) => (
@@ -180,6 +204,7 @@ export function MapPicker({ start, title, onPick, onClose }: { start: GoPlace | 
           <Icon name="location_on" size={18} className="text-[#7244f2]" />
           <span className="truncate">{centerLabel || "ম্যাপ সরিয়ে পিনটা ঠিক জায়গায় আনুন"}</span>
         </p>
+        {locNote && <p className="mb-2 text-center text-xs font-semibold text-[#b3261e]">{locNote}</p>}
         <p className="mb-3 text-center text-xs text-[#5e5276]">ম্যাপ টেনে পিনটা গেটের ঠিক উপর আনুন · জুম করতে দুই আঙুল</p>
         <button type="button" disabled={!ready || busy} onClick={() => void confirm()} className="btn btn-primary h-14 w-full text-lg">
           {busy ? "নিশ্চিত হচ্ছে…" : "এই জায়গা বেছে নিন"}
