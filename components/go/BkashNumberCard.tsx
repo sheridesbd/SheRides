@@ -17,9 +17,11 @@ export function BkashNumberCard() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    if (!user) return;
     const supabase = createClient();
-    if (!supabase) return;
+    if (!user || !supabase) {
+      const t = setTimeout(() => setLoaded(true), 0);
+      return () => clearTimeout(t);
+    }
     void supabase.from("go_rider_state").select("bkash_number").eq("user_id", user.id).maybeSingle().then(({ data, error }) => {
       if (!error) setSaved((data as { bkash_number: string | null } | null)?.bkash_number ?? null);
       setLoaded(true);
@@ -43,7 +45,7 @@ export function BkashNumberCard() {
     setValue("");
   }
 
-  if (!loaded) return null;
+  if (!loaded) return <div className="skeleton h-28" aria-label="Loading bKash card" />;
   const show = editing || !saved;
 
   return (
