@@ -35,6 +35,8 @@ export type GoRide = {
   scheduled_at: string | null;
   fare: number;
   payment_method: "cash" | "bkash" | "nagad";
+  payment_status?: "unpaid" | "claimed" | "confirmed";
+  bkash_trx_id?: string | null;
   note: string | null;
   rider_lat: number | null;
   rider_lng: number | null;

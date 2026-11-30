@@ -305,6 +305,11 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
           </button>
         ))}
       </div>
+      {payment === "bkash" && (
+        <p className="rounded-2xl bg-[#f3eeff] px-4 py-3 text-sm text-[#4a2e8a]">
+          Captain accept korle tar personal bKash number dekhabe. Oi number-e Send Money kore TrxID dite hobe.
+        </p>
+      )}
 
       <FareBreakdown kind={kind} km={kind === "hire" ? null : km} hours={hours} />
       {kind === "hire" && (

@@ -1,0 +1,121 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Icon } from "@/components/ui/Icon";
+import { formatTaka, goErrorMessage } from "@/lib/go";
+import { createClient } from "@/lib/supabase/client";
+
+type BkashInfo = { bkash_number: string | null; payment_status: "unpaid" | "claimed" | "confirmed"; bkash_trx_id: string | null };
+
+/**
+ * bKash payment on a ride. The passenger sends the fare to the rider's own personal bKash and enters
+ * the TrxID; the rider confirms it arrived. SheRides never touches the money.
+ */
+export function BkashPay({ rideId, fare, isRider, refreshKey }: { rideId: string; fare: number; isRider: boolean; refreshKey: string }) {
+  const [info, setInfo] = useState<BkashInfo | null>(null);
+  const [trx, setTrx] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const load = useCallback(async () => {
+    const supabase = createClient();
+    if (!supabase) return;
+    const { data } = await supabase.rpc("go_ride_bkash", { p_ride_id: rideId });
+    setInfo(((data ?? []) as BkashInfo[])[0] ?? null);
+  }, [rideId]);
+
+  useEffect(() => {
+    void load();
+    const poll = window.setInterval(() => void load(), 8000);
+    return () => window.clearInterval(poll);
+  }, [load, refreshKey]);
+
+  async function run(fn: string, args: Record<string, unknown>) {
+    const supabase = createClient();
+    if (!supabase) return;
+    setBusy(true);
+    setMessage(null);
+    const { error } = await supabase.rpc(fn, args);
+    setBusy(false);
+    if (error) setMessage(goErrorMessage(error));
+    else setTrx("");
+    await load();
+  }
+
+  async function copyNumber() {
+    if (!info?.bkash_number) return;
+    try {
+      await navigator.clipboard.writeText(info.bkash_number);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* she can still read and type the number */
+    }
+  }
+
+  if (!info) return null;
+  const confirmed = info.payment_status === "confirmed";
+  const claimed = info.payment_status === "claimed";
+
+  return (
+    <section className="card-surface p-5 flex flex-col gap-3" aria-label="bKash payment">
+      <div className="flex items-center gap-2">
+        <span className="sr-tile sr-tile-pink"><Icon name="account_balance_wallet" size={18} /></span>
+        <p className="font-label-lg flex-1">bKash payment · {formatTaka(fare)}</p>
+        {confirmed && <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800">Paid ✓</span>}
+        {claimed && <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">Waiting for rider</span>}
+      </div>
+
+      {!isRider && !confirmed && (
+        <>
+          {info.bkash_number ? (
+            <>
+              <p className="font-body-sm text-secondary">১. bKash app-e <strong>Send Money</strong> chapo ar nicher number-e <strong>{formatTaka(fare)}</strong> pathao:</p>
+              <button type="button" onClick={() => void copyNumber()} className="flex items-center justify-between rounded-2xl border border-[#e4d8ff] bg-[#f8f4ff] px-4 py-3 text-left">
+                <span className="font-display-lg text-[26px] font-bold tracking-wider text-[#251b3a]">{info.bkash_number}</span>
+                <span className="text-xs font-bold text-[#7044f5]">{copied ? "Copied ✓" : "Copy"}</span>
+              </button>
+              {!claimed && (
+                <>
+                  <p className="font-body-sm text-secondary">২. bKash-er SMS-e ba app-e <strong>TrxID</strong> ashbe. Seta niche likho:</p>
+                  <input
+                    value={trx}
+                    onChange={(e) => setTrx(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20))}
+                    placeholder="TrxID, jemon 9AB7C2D3EF"
+                    aria-label="bKash TrxID"
+                    className="h-12 w-full rounded-2xl border border-[#e4d8ff] bg-[#f8f4ff] px-4 text-sm uppercase tracking-wider"
+                  />
+                  <button type="button" disabled={busy || trx.length < 6} aria-busy={busy} onClick={() => void run("go_pay_bkash", { p_ride_id: rideId, p_trx: trx })} className="btn btn-primary w-full">
+                    {busy ? "Pathachhi…" : "Ami pathiye diyechi"}
+                  </button>
+                </>
+              )}
+              {claimed && <p className="font-body-sm text-secondary">TrxID <strong>{info.bkash_trx_id}</strong> rider-ke pathano hoyeche. She dekhe confirm korbe.</p>}
+            </>
+          ) : (
+            <p className="font-body-sm text-secondary">Rider-er bKash number ekhono pawa jayni. Cash-eo dite paro.</p>
+          )}
+        </>
+      )}
+
+      {isRider && !confirmed && (
+        <>
+          {!claimed && <p className="font-body-sm text-secondary">Passenger tomar bKash <strong>{info.bkash_number ?? "—"}</strong> number-e {formatTaka(fare)} pathabe. TrxID dile ekhane dekhabe.</p>}
+          {claimed && (
+            <>
+              <p className="font-body-sm text-secondary">Passenger-er dewa TrxID: <strong className="tracking-wider">{info.bkash_trx_id}</strong></p>
+              <p className="font-body-sm text-secondary">Tomar bKash-e {formatTaka(fare)} eshechhe ki na dekho, tarpor confirm koro.</p>
+              <button type="button" disabled={busy} aria-busy={busy} onClick={() => void run("go_confirm_bkash", { p_ride_id: rideId })} className="btn btn-primary w-full">
+                {busy ? "Confirm hochhe…" : "Taka peyechi, confirm"}
+              </button>
+            </>
+          )}
+        </>
+      )}
+
+      {confirmed && <p className="font-body-sm text-secondary">TrxID {info.bkash_trx_id} · rider payment confirm korechhe.</p>}
+      {message && <p role="alert" className="font-body-sm text-error">{message}</p>}
+    </section>
+  );
+}
