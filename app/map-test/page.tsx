@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { RideMap } from "@/components/go/RideMap";
+import "@/components/public-app/public-app.css";
 
 const pickup = { label: "Pickup", lat: 23.7525, lng: 90.3906 };
 const drop = { label: "Drop-off", lat: 23.7646, lng: 90.3897 };
