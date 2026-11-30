@@ -107,6 +107,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
   const km = useMemo(() => (pickup && drop ? roadKm(pickup, drop) : null), [pickup, drop]);
 
 
+  // The button stays tappable; submit() tells her exactly what is still missing (pickup, drop-off or time).
   const canSubmit = Boolean(pickup) && (kind === "hire" || Boolean(drop)) && (kind !== "scheduled" || Boolean(when));
   const note = [
     landmark.trim() && `Landmark: ${landmark.trim()}`,
@@ -328,7 +329,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
 
       {/* Sticky request bar */}
       <div className="sr-request-bar">
-        <button type="button" disabled={busy || !canSubmit} onClick={() => void submit()} aria-busy={busy} className="btn btn-primary h-14 w-full text-lg">
+        <button type="button" disabled={busy} data-ready={canSubmit} onClick={() => void submit()} aria-busy={busy} className="btn btn-primary h-14 w-full text-lg">
           <Icon name="electric_moped" size={22} />
           {busy ? "Request হচ্ছে…" : kind === "now" ? "Request ride" : kind === "hire" ? "Send hire request" : "Pre-book ride"}
         </button>
