@@ -13,6 +13,7 @@ const PUBLIC_PATHS = new Set([
   "/admin-login",
   "/signup",
   "/download",
+  "/map-test",
   "/install",
   "/app",
   "/get",
