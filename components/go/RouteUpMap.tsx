@@ -85,7 +85,17 @@ export function RouteUpMap({ pickup, drop, rider = null, me = null, styleUrl, on
       // If the style or tiles do not arrive in time (slow data, blocked host, old phone), hand over to the light map.
       const failTimer = window.setTimeout(() => { if (!cancelled) onFailRef.current?.(); }, 9000);
       cleanups.push(() => window.clearTimeout(failTimer));
-      map.once("idle", () => window.clearTimeout(failTimer));
+      // Painted but empty (style/tiles never drew anything) counts as a failure too.
+      map.once("idle", () => {
+        window.clearTimeout(failTimer);
+        const check = window.setTimeout(() => {
+          if (cancelled) return;
+          let drawn = 0;
+          try { drawn = map.queryRenderedFeatures().length; } catch { drawn = 0; }
+          if (drawn === 0) onFailRef.current?.();
+        }, 2500);
+        cleanups.push(() => window.clearTimeout(check));
+      });
       // Only a turn made by her fingers shows the "face destination" button.
       map.on("rotate", (e) => { if ((e as { originalEvent?: Event }).originalEvent) setTurned(true); });
       map.on("load", () => {

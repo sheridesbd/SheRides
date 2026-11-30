@@ -129,7 +129,7 @@ export function RideMap(props: { pickup: GoPlace | null; drop: GoPlace | null; r
   if (webgl === null) return <div className="h-full rounded-[28px] bg-[#efe7ff]" />;
   return (
     // Small on the ride screen; one tap opens the whole map, ✕ makes it small again.
-    <div className={full ? "fixed inset-0 z-[1000] bg-white p-2 pt-[max(0.5rem,env(safe-area-inset-top))]" : "relative h-full"}>
+    <div data-map-mode={webgl && !vectorFailed ? "vector" : "light"} className={full ? "fixed inset-0 z-[1000] bg-white p-2 pt-[max(0.5rem,env(safe-area-inset-top))]" : "relative h-full"}>
       {webgl && !vectorFailed ? <RouteUpMap {...mapProps} me={me} styleUrl={VECTOR_STYLE} onFail={() => setVectorFailed(true)} /> : <LeafletRideMap {...mapProps} me={me} />}
       {full ? (
         <button
