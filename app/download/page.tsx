@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     title: "SheRides ফোনে install করুন",
     description: "নারীদের জন্য নারীদের রাইড — যেকোনো ফোনে এক ট্যাপে install।",
     url: "https://sherides.online/install",
-    images: [{ url: "/brand/violet-mint/share.jpg", width: 1200, height: 630, alt: "SheRides" }],
+    images: [{ url: "/brand/logo-v2/share.jpg", width: 1200, height: 630, alt: "SheRides" }],
   },
 };
 

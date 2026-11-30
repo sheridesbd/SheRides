@@ -10,7 +10,7 @@ const icons: NonNullable<MetadataRoute.Manifest["icons"]> = [
 ];
 
 const shared = {
-  background_color: "#EFE7FF",
+  background_color: "#F4EBFE",
   theme_color: "#7244F2",
   display: "standalone" as const,
   display_override: ["standalone", "minimal-ui"] as NonNullable<MetadataRoute.Manifest["display_override"]>,
