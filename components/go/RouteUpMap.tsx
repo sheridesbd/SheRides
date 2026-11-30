@@ -6,7 +6,14 @@ import type * as MapLibre from "maplibre-gl";
 import { roadRoute, type GoPlace, type RoadRoute } from "@/lib/go";
 import { DHAKA } from "./leaflet-loader";
 
-type Props = { pickup: GoPlace | null; drop: GoPlace | null; rider?: GoPlace | null; styleUrl: string };
+type Props = { pickup: GoPlace | null; drop: GoPlace | null; rider?: GoPlace | null; me?: GoPlace | null; styleUrl: string };
+
+function meDot() {
+  const el = document.createElement("div");
+  el.setAttribute("aria-label", "You are here");
+  el.style.cssText = "width:18px;height:18px;border-radius:50%;background:#2f6bff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,107,255,.25),0 2px 6px rgba(0,0,0,.35)";
+  return el;
+}
 
 /** Compass bearing (degrees) from a to b, so the map can turn b to the top of the screen. */
 function bearing(a: GoPlace, b: GoPlace) {
@@ -29,11 +36,12 @@ function pin(kind: "pickup" | "drop" | "rider", label: string) {
  * Ride map that faces the way she travels: pickup at the bottom, destination ahead at the top.
  * Two fingers turn or tilt it; the compass button turns it back. Street names always stay upright.
  */
-export function RouteUpMap({ pickup, drop, rider = null, styleUrl }: Props) {
+export function RouteUpMap({ pickup, drop, rider = null, me = null, styleUrl }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibre.Map | null>(null);
   const libRef = useRef<typeof MapLibre | null>(null);
   const markersRef = useRef<MapLibre.Marker[]>([]);
+  const meRef = useRef<MapLibre.Marker | null>(null);
   const [ready, setReady] = useState(false);
   const [turned, setTurned] = useState(false);
   const [route, setRoute] = useState<RoadRoute | null>(null);
@@ -121,6 +129,20 @@ export function RouteUpMap({ pickup, drop, rider = null, styleUrl }: Props) {
     faceRoute(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, rider?.lat, rider?.lng, route]);
+
+  // Her own live position: only the dot moves, the view is not re-fitted on every GPS tick.
+  useEffect(() => {
+    const lib = libRef.current;
+    const map = mapRef.current;
+    if (!ready || !lib || !map) return;
+    if (!me) {
+      meRef.current?.remove();
+      meRef.current = null;
+      return;
+    }
+    if (meRef.current) meRef.current.setLngLat([me.lng, me.lat]);
+    else meRef.current = new lib.Marker({ element: meDot() }).setLngLat([me.lng, me.lat]).addTo(map);
+  }, [ready, me?.lat, me?.lng, me]);
 
   return (
     <div className="relative h-full min-h-[180px] overflow-hidden rounded-[28px] border border-[#e4d8ff] bg-[#efe7ff] shadow-[0_20px_50px_-24px_rgba(112,68,245,0.45)]">

@@ -223,6 +223,7 @@ export function RideDetails({ id }: { id: string }) {
       {ride.status !== "completed" && ride.status !== "cancelled" && (
         <div className="h-[200px]">
           <RideMap
+            showMe={ride.status === "requested" || active}
             pickup={ride.pickup_lat != null && ride.pickup_lng != null ? { label: ride.pickup_text, lat: ride.pickup_lat, lng: ride.pickup_lng } : null}
             drop={ride.drop_lat != null && ride.drop_lng != null ? { label: ride.drop_text ?? "Drop-off", lat: ride.drop_lat, lng: ride.drop_lng } : null}
             rider={active && ride.rider_lat != null && ride.rider_lng != null ? { label: "Captain", lat: ride.rider_lat, lng: ride.rider_lng } : null}

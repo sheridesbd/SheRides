@@ -7,6 +7,7 @@ import { EarningsPanel } from "@/components/go/EarningsPanel";
 import { Avatar } from "@/components/ui/Avatar";
 import { Icon } from "@/components/ui/Icon";
 import { useAuth } from "@/lib/auth-context";
+import { useMyPosition } from "@/hooks/useMyPosition";
 import { locationErrorMessage, requestRiderLocation } from "@/lib/geolocation";
 import {
   KIND_LABEL,
@@ -33,6 +34,7 @@ export function RiderMode() {
   const [message, setMessage] = useState<string | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
   const heartbeat = useRef<number | null>(null);
+  const latest = useRef<{ lat: number; lng: number } | null>(null);
 
   const load = useCallback(async () => {
     const supabase = createClient();
@@ -72,15 +74,22 @@ export function RiderMode() {
     };
   }, [load]);
 
+  // Live GPS is followed continuously while she is online or on a ride; each beat sends the newest fix.
   const sendBeat = useCallback(async (isOnline: boolean) => {
     const supabase = createClient();
     if (!supabase) return;
     let lat: number | null = null;
     let lng: number | null = null;
     try {
-      const pos = await requestRiderLocation();
-      lat = pos.coords.latitude;
-      lng = pos.coords.longitude;
+      const live = latest.current;
+      if (live) {
+        lat = live.lat;
+        lng = live.lng;
+      } else {
+        const pos = await requestRiderLocation();
+        lat = pos.coords.latitude;
+        lng = pos.coords.longitude;
+      }
       setMe({ lat, lng });
     } catch (err) {
       if (isOnline) setMessage(locationErrorMessage(err));
@@ -89,12 +98,17 @@ export function RiderMode() {
     if (error) setMessage(goErrorMessage(error));
   }, []);
 
-  // While online (or on an active ride) send location every 20 seconds so passengers can track.
+  const tracking = useMyPosition(online || mine.length > 0);
+  useEffect(() => {
+    latest.current = tracking ? { lat: tracking.lat, lng: tracking.lng } : null;
+  }, [tracking]);
+
+  // While online (or on an active ride) send location every 10 seconds so passengers can track.
   useEffect(() => {
     const active = online || mine.length > 0;
     if (!active) return;
     void sendBeat(online);
-    heartbeat.current = window.setInterval(() => void sendBeat(online), 20000);
+    heartbeat.current = window.setInterval(() => void sendBeat(online), 10000);
     return () => {
       if (heartbeat.current) window.clearInterval(heartbeat.current);
     };

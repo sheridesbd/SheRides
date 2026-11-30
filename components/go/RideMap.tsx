@@ -6,12 +6,14 @@ import type * as Leaflet from "leaflet";
 import { roadRoute, type GoPlace, type RoadRoute } from "@/lib/go";
 import { DHAKA, VECTOR_STYLE, baseLayer, hasWebGL, loadLeaflet, pinIcon } from "./leaflet-loader";
 import { RouteUpMap } from "./RouteUpMap";
+import { useMyPosition } from "@/hooks/useMyPosition";
 
 /** Flat north-up fallback for phones without WebGL. */
-function LeafletRideMap({ pickup, drop, rider = null }: { pickup: GoPlace | null; drop: GoPlace | null; rider?: GoPlace | null }) {
+function LeafletRideMap({ pickup, drop, rider = null, me = null }: { pickup: GoPlace | null; drop: GoPlace | null; rider?: GoPlace | null; me?: GoPlace | null }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
   const layerRef = useRef<Leaflet.LayerGroup | null>(null);
+  const meRef = useRef<Leaflet.CircleMarker | null>(null);
   const libRef = useRef<typeof Leaflet | null>(null);
   const [ready, setReady] = useState(false);
   const [route, setRoute] = useState<RoadRoute | null>(null);
@@ -83,6 +85,19 @@ function LeafletRideMap({ pickup, drop, rider = null }: { pickup: GoPlace | null
     else if (points.length > 1) map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 16 });
   }, [ready, pickup, drop, rider, route]);
 
+  useEffect(() => {
+    const L = libRef.current;
+    const map = mapRef.current;
+    if (!ready || !L || !map) return;
+    if (!me) {
+      meRef.current?.remove();
+      meRef.current = null;
+      return;
+    }
+    if (meRef.current) meRef.current.setLatLng([me.lat, me.lng]);
+    else meRef.current = L.circleMarker([me.lat, me.lng], { radius: 8, color: "#ffffff", weight: 3, fillColor: "#2f6bff", fillOpacity: 1, interactive: false }).addTo(map);
+  }, [ready, me]);
+
   return (
     <div className="relative h-full min-h-[180px] overflow-hidden rounded-[28px] border border-[#e4d8ff] bg-[#efe7ff] shadow-[0_20px_50px_-24px_rgba(112,68,245,0.45)]">
       <div ref={box} className="absolute inset-0" />
@@ -96,7 +111,10 @@ function LeafletRideMap({ pickup, drop, rider = null }: { pickup: GoPlace | null
 }
 
 /** Live ride map. On normal phones it turns so pickup is at the bottom and the destination ahead at the top. */
-export function RideMap(props: { pickup: GoPlace | null; drop: GoPlace | null; rider?: GoPlace | null }) {
+export function RideMap(props: { pickup: GoPlace | null; drop: GoPlace | null; rider?: GoPlace | null; showMe?: boolean }) {
+  const { showMe = false, ...mapProps } = props;
+  const mine = useMyPosition(showMe);
+  const me = mine ? { label: "You", lat: mine.lat, lng: mine.lng } : null;
   const [webgl, setWebgl] = useState<boolean | null>(null);
   useEffect(() => setWebgl(hasWebGL()), []);
   const [full, setFull] = useState(false);
@@ -110,7 +128,7 @@ export function RideMap(props: { pickup: GoPlace | null; drop: GoPlace | null; r
   return (
     // Small on the ride screen; one tap opens the whole map, ✕ makes it small again.
     <div className={full ? "fixed inset-0 z-[1000] bg-white p-2 pt-[max(0.5rem,env(safe-area-inset-top))]" : "relative h-full"}>
-      {webgl ? <RouteUpMap {...props} styleUrl={VECTOR_STYLE} /> : <LeafletRideMap {...props} />}
+      {webgl ? <RouteUpMap {...mapProps} me={me} styleUrl={VECTOR_STYLE} /> : <LeafletRideMap {...mapProps} me={me} />}
       {full ? (
         <button
           type="button"
