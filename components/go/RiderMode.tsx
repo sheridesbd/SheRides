@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BkashNumberCard } from "@/components/go/BkashNumberCard";
 import { EarningsPanel } from "@/components/go/EarningsPanel";
 import { Avatar } from "@/components/ui/Avatar";
 import { Icon } from "@/components/ui/Icon";
@@ -138,6 +139,7 @@ export function RiderMode() {
 
   return (
     <div className="flex flex-col gap-5">
+      <BkashNumberCard />
       <div className="card-surface p-6 flex items-center gap-5">
         <button
           type="button"

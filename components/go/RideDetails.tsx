@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/Avatar";
+import { BkashPay } from "./BkashPay";
 import { RideMap } from "./RideMap";
 import { LandmarkPhoto } from "./LandmarkPhoto";
 import { BackLink } from "@/components/ui/BackLink";
@@ -229,6 +230,10 @@ export function RideDetails({ id }: { id: string }) {
             rider={active && ride.rider_lat != null && ride.rider_lng != null ? { label: "Captain", lat: ride.rider_lat, lng: ride.rider_lng } : null}
           />
         </div>
+      )}
+
+      {ride.payment_method === "bkash" && (isPassenger || isRider) && (active || ride.status === "completed") && (
+        <BkashPay rideId={ride.id} fare={ride.fare} isRider={isRider} refreshKey={ride.status} />
       )}
 
       {isPassenger && secret && active && (
