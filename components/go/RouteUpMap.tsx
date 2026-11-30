@@ -173,7 +173,10 @@ export function RouteUpMap({ pickup, drop, rider = null, me = null, styleUrl, on
 
   return (
     <div className="relative h-full min-h-[180px] overflow-hidden rounded-[28px] border border-[#e4d8ff] bg-[#efe7ff] shadow-[0_20px_50px_-24px_rgba(112,68,245,0.45)]">
-      <div ref={box} className="absolute inset-0" />
+      {/* MapLibre sets its own box to position:relative, which would collapse an inset-0 box to zero height; give it a plain filled wrapper instead. */}
+      <div className="absolute inset-0">
+        <div ref={box} style={{ width: "100%", height: "100%" }} />
+      </div>
       {!ready && <p className="absolute inset-0 grid place-items-center text-sm text-[#5e5276]">Map লোড হচ্ছে…</p>}
       <div className="pointer-events-none absolute left-3 top-3 z-[5] flex items-center gap-2 rounded-full border border-[#e4d8ff] bg-white/90 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#7044f5] shadow">
         <span className="h-2 w-2 rounded-full bg-[#3fd0c1]" /> Live map
