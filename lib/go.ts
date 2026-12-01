@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ENABLE_CAR } from "./features";
+import { prepareUpload } from "./image-policy";
 
 export type GoRole = "passenger" | "rider";
 export type GoAppStatus = "pending" | "approved" | "rejected" | "suspended";
@@ -450,13 +451,16 @@ export function formatWhen(iso: string | null) {
   });
 }
 
-const MAX_DOC_BYTES = 10 * 1024 * 1024;
-const DOC_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
 /** Upload one private document into verifications/<uid>/go/... and return its storage path. */
 export async function uploadGoDocument(supabase: SupabaseClient, userId: string, file: File, label: string) {
-  if (!DOC_TYPES.has(file.type)) throw new Error(`${label}: use a JPG, PNG, WebP photo or a PDF.`);
-  if (file.size > MAX_DOC_BYTES) throw new Error(`${label}: file is larger than 10 MB.`);
+  let prepared: File;
+  try {
+    prepared = await prepareUpload(file, "document");
+  } catch (err) {
+    throw new Error(`${label}: ${err instanceof Error ? err.message : "use a JPG, PNG, WebP photo or a PDF."}`);
+  }
+  file = prepared;
   const ext = file.type === "application/pdf" ? "pdf" : file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
   const path = `${userId}/go/${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage.from("verifications").upload(path, file, { contentType: file.type, upsert: false });

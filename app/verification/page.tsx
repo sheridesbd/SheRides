@@ -5,12 +5,11 @@ import { useRef, useState } from "react";
 import { CameraCapture } from "@/components/ui/CameraCapture";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { prepareUpload, UploadRuleError } from "@/lib/image-policy";
 import { PandaStandaloneFrame } from "@/components/brand/PandaStandaloneFrame";
 import { BackLink } from "@/components/ui/BackLink";
 import { Logo } from "@/components/ui/Logo";
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
-const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
 export default function VerificationPage() {
   const router = useRouter();
@@ -39,8 +38,11 @@ export default function VerificationPage() {
       setError("Upload a driving licence, registration paper, or NID document image/PDF.");
       return;
     }
-    if (!ALLOWED_TYPES.has(file.type) || file.size > MAX_FILE_BYTES) {
-      setError("Document must be JPEG, PNG, WebP, or PDF and no larger than 10 MB.");
+    let doc: File;
+    try {
+      doc = await prepareUpload(file, "document");
+    } catch (err) {
+      setError(err instanceof UploadRuleError ? err.message : "Could not read this file. Please try another photo.");
       return;
     }
 
@@ -77,10 +79,10 @@ export default function VerificationPage() {
       return;
     }
 
-    const ext = file.type === "application/pdf" ? "pdf" : file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+    const ext = doc.type === "application/pdf" ? "pdf" : "jpg";
     const path = `${authData.user.id}/${crypto.randomUUID()}.${ext}`;
-    const { error: uploadError } = await supabase.storage.from("verifications").upload(path, file, {
-      contentType: file.type,
+    const { error: uploadError } = await supabase.storage.from("verifications").upload(path, doc, {
+      contentType: doc.type,
       upsert: false,
     });
     if (uploadError) {

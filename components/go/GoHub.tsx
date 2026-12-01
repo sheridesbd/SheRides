@@ -139,8 +139,8 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
           <section className="card-surface p-5 flex items-start gap-3" aria-label="bKash number locked">
             <Icon name="account_balance_wallet" />
             <div>
-              <p className="font-label-lg">Amar personal bKash</p>
-              <p className="font-body-sm text-secondary">Rider approve hole ekhane tomar personal bKash number add korte parbe, jate passenger bKash-e fare pathate pare.</p>
+              <p className="font-label-lg">Your bKash number</p>
+              <p className="font-body-sm text-secondary">Once your captain application is approved, you can add your personal bKash number here so passengers can send their fare to you.</p>
             </div>
           </section>
         )}

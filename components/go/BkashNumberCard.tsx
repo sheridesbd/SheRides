@@ -53,8 +53,8 @@ export function BkashNumberCard() {
       <div className="flex items-center gap-2">
         <span className="sr-tile sr-tile-pink"><Icon name="account_balance_wallet" size={18} /></span>
         <div className="flex-1">
-          <p className="font-label-lg">Amar personal bKash</p>
-          <p className="font-body-sm text-secondary">Passenger bKash-e fare ei number-e pathabe. Shudhu ride-er passenger-i dekhbe.</p>
+          <p className="font-label-lg">Your bKash number</p>
+          <p className="font-body-sm text-secondary">Passengers send their bKash fare to this number. Only the passenger on your ride can see it.</p>
         </div>
       </div>
       {!show && (
@@ -77,9 +77,9 @@ export function BkashNumberCard() {
             className="h-12 w-full rounded-2xl border border-[#e4d8ff] bg-[#f8f4ff] px-4 text-sm tracking-wider"
           />
           <button type="button" disabled={busy || value.replace(/\D/g, "").length < 11} aria-busy={busy} onClick={() => void save(value)} className="btn btn-primary w-full">
-            {busy ? "Save hochhe…" : "Number save koro"}
+            {busy ? "Saving…" : "Save number"}
           </button>
-          {!saved && <p className="font-body-sm text-secondary">Number save na korle bKash ride accept kora jabe na. Cash ride-gulo normal-i accept korte parbe.</p>}
+          {!saved && <p className="font-body-sm text-secondary">Save your number to accept bKash rides. You can still accept cash rides without it.</p>}
         </>
       )}
       {message && <p role="alert" className="font-body-sm text-error">{message}</p>}

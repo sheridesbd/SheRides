@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { normalizeBdPhone, phoneAuthEmail } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createMember, openSession } from "@/lib/server/member-session";
+import { checkUploadedFile } from "@/lib/server/upload-guard";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -26,7 +27,9 @@ const extOf = (type: string) => (type === "application/pdf" ? "pdf" : type === "
 function fileOf(form: FormData, key: string, allowed: Set<string>, label: string, required: boolean): { file: File | null; error?: string } {
   const v = form.get(key);
   if (!(v instanceof File) || v.size === 0) return required ? { file: null, error: `${label} দিন।` } : { file: null };
-  if (!allowed.has(v.type) || v.size > 10 * 1024 * 1024 || v.size < 1000) return { file: null, error: `${label}: পরিষ্কার ছবি দিন (১০ MB এর কম)।` };
+  if (!allowed.has(v.type)) return { file: null, error: `${label}: JPG, PNG বা PDF দিন।` };
+  const problem = checkUploadedFile(v, label);
+  if (problem) return { file: null, error: problem };
   return { file: v };
 }
 
