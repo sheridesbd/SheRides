@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, reviewGoApplication, reviewMember } from "@/app/admin/go/actions";
+import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, deleteApplicationDocument, reviewGoApplication, reviewMember } from "@/app/admin/go/actions";
+import { ResetPasswordControls } from "@/components/admin/ResetPasswordControls";
 import { Icon } from "@/components/ui/Icon";
 import { KIND_LABEL, RIDE_STATUS_LABEL, formatTaka, type GoRideKind, type GoRideStatus } from "@/lib/go";
 
@@ -23,7 +24,7 @@ export type AdminGoApplication = {
   admin_notes: string | null;
   created_at: string;
   profile: { full_name: string; username: string; avatar_url: string | null } | null;
-  docs: { label: string; url: string }[];
+  docs: { label: string; url: string; field: string }[];
 };
 
 export type AdminWaitingMember = { id: string; full_name: string; phone: string | null; created_at: string; selfie: string | null };
@@ -80,6 +81,34 @@ function Photo({ doc, label }: { doc: { label: string; url: string } | undefined
 }
 
 const doc = (app: AdminGoApplication, label: string) => app.docs.find((d) => d.label === label);
+
+/** A document photo with a Delete button, so staff can remove a wrong or blurry upload while reviewing. */
+function AppPhoto({ app, label, name }: { app: AdminGoApplication; label: string; name: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const found = doc(app, name);
+  async function remove() {
+    if (!found || !window.confirm(`Delete this ${name}? The file is removed for good and she can upload it again.`)) return;
+    setBusy(true);
+    setError(null);
+    const result = await deleteApplicationDocument(app.id, found.field);
+    setBusy(false);
+    if (result.error) setError(result.error);
+    else router.refresh();
+  }
+  return (
+    <div>
+      <Photo doc={found} label={label} />
+      {found && (
+        <button type="button" onClick={() => void remove()} disabled={busy} className="mt-1 text-[11px] font-semibold text-[#ffb4ab] disabled:opacity-50">
+          {busy ? "Deleting…" : "Delete"}
+        </button>
+      )}
+      {error && <p className="text-[11px] text-[#ffb4ab]" role="alert">{error}</p>}
+    </div>
+  );
+}
 const bikeText = (app: AdminGoApplication) => [app.bike_brand, app.bike_model].filter(Boolean).join(" ") || "Bike not given";
 
 function Info({ label, value, mono }: { label: string; value: string | null | undefined; mono?: boolean }) {
@@ -181,9 +210,9 @@ function PendingCard({ app }: { app: AdminGoApplication }) {
         <span className="shrink-0 text-xs text-white/50">{new Date(app.created_at).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}</span>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <Photo doc={doc(app, "Selfie")} label="Selfie" />
-        <Photo doc={doc(app, "NID front")} label="NID" />
-        <Photo doc={doc(app, "Licence")} label="Licence" />
+        <AppPhoto app={app} name="Selfie" label="Selfie" />
+        <AppPhoto app={app} name="NID front" label="NID" />
+        <AppPhoto app={app} name="Licence" label="Licence" />
       </div>
       <p className="text-sm text-white/70">
         {bikeText(app)} · {app.bike_plate ?? "no plate"}
@@ -198,8 +227,8 @@ function PendingCard({ app }: { app: AdminGoApplication }) {
           <Info label="Chassis" value={app.bike_chassis} mono />
           <Info label="Emergency contact" value={[app.emergency_contact_name, app.emergency_contact_phone].filter(Boolean).join(" · ")} />
           <div className="mt-3 grid grid-cols-3 gap-2">
-            <Photo doc={doc(app, "NID back")} label="NID back" />
-            <Photo doc={doc(app, "Bike papers")} label="Bike papers" />
+            <AppPhoto app={app} name="NID back" label="NID back" />
+            <AppPhoto app={app} name="Bike papers" label="Bike papers" />
           </div>
         </div>
       )}
@@ -268,7 +297,7 @@ function MemberCard({ member }: { member: AdminWaitingMember }) {
   );
 }
 
-function RiderDetail({ app, rides, onBack }: { app: AdminGoApplication; rides: AdminGoRide[]; onBack: () => void }) {
+function RiderDetail({ app, rides, onBack, canResetPassword }: { app: AdminGoApplication; rides: AdminGoRide[]; onBack: () => void; canResetPassword: boolean }) {
   const done = rides.filter((r) => r.status === "completed");
   const rated = done.filter((r) => r.rider_rating != null);
   const average = rated.length ? rated.reduce((sum, r) => sum + (r.rider_rating ?? 0), 0) / rated.length : null;
@@ -297,12 +326,21 @@ function RiderDetail({ app, rides, onBack }: { app: AdminGoApplication; rides: A
         <Info label="Rides done" value={`${done.length}${average != null ? ` · ★${average.toFixed(1)}` : ""} · ${formatTaka(done.reduce((s, r) => s + r.fare, 0))}`} />
         <Info label="Joined" value={new Date(app.created_at).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })} />
       </section>
+      {canResetPassword && (
+        <section className="flex flex-col gap-2 rounded-2xl bg-white p-4 text-secondary">
+          <h3 className="font-semibold">Rider password</h3>
+          <p className="text-sm">Set a new password if she forgot hers. Tell her the new password in person or by phone.</p>
+          <div className="flex justify-end">
+            <ResetPasswordControls userId={app.user_id} />
+          </div>
+        </section>
+      )}
       <div className="grid grid-cols-3 gap-2">
-        <Photo doc={doc(app, "Selfie")} label="Selfie" />
-        <Photo doc={doc(app, "Licence")} label="Licence" />
-        <Photo doc={doc(app, "NID front")} label="NID front" />
-        <Photo doc={doc(app, "NID back")} label="NID back" />
-        <Photo doc={doc(app, "Bike papers")} label="Bike papers" />
+        <AppPhoto app={app} name="Selfie" label="Selfie" />
+        <AppPhoto app={app} name="Licence" label="Licence" />
+        <AppPhoto app={app} name="NID front" label="NID front" />
+        <AppPhoto app={app} name="NID back" label="NID back" />
+        <AppPhoto app={app} name="Bike papers" label="Bike papers" />
       </div>
       {rides.length > 0 && (
         <section className="rounded-2xl border border-white/10 bg-[#1f1f24] p-4">
@@ -396,6 +434,7 @@ export function GoAdminBoard({
   queue,
   captains,
   assignmentError,
+  canResetPassword = false,
 }: {
   applications: AdminGoApplication[];
   members: AdminWaitingMember[];
@@ -403,6 +442,7 @@ export function GoAdminBoard({
   queue: QueuedRide[];
   captains: ApprovedCaptain[];
   assignmentError: string | null;
+  canResetPassword?: boolean;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("pending");
@@ -463,7 +503,7 @@ export function GoAdminBoard({
 
       {tab === "riders" &&
         (opened ? (
-          <RiderDetail app={opened} rides={ridesByRider.get(opened.user_id) ?? []} onBack={() => setOpenId(null)} />
+          <RiderDetail app={opened} rides={ridesByRider.get(opened.user_id) ?? []} onBack={() => setOpenId(null)} canResetPassword={canResetPassword} />
         ) : (
           <>
             <input

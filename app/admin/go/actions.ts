@@ -131,3 +131,32 @@ export async function adminSetRideFare(rideId: string, fare: number) {
   revalidatePath("/admin/go");
   return {};
 }
+
+const DOC_COLUMNS = new Set(["nid_front_path", "nid_back_path", "selfie_path", "license_path", "bike_papers_path"]);
+
+/**
+ * Staff can remove any one uploaded document during review (e.g. a blurry or wrong photo).
+ * The file is deleted from private storage and the column is emptied (kept as "" because the
+ * table requires some of these columns), so the rider sees it missing and can upload again.
+ */
+export async function deleteApplicationDocument(applicationId: string, field: string) {
+  if (!UUID.test(applicationId) || !DOC_COLUMNS.has(field)) return { error: "Invalid request." };
+  try {
+    await requirePermission("review");
+    const admin = createAdminClient();
+    if (!admin) return { error: "Document removal is not configured on this server." };
+    const { data: app } = await admin.from("go_applications").select(field).eq("id", applicationId).maybeSingle();
+    if (!app) return { error: "Application not found." };
+    const path = (app as unknown as Record<string, string | null>)[field];
+    if (path) {
+      const { error: removeError } = await admin.storage.from("verifications").remove([path]);
+      if (removeError) return { error: removeError.message };
+    }
+    const { error } = await admin.from("go_applications").update({ [field]: "" }).eq("id", applicationId);
+    if (error) return { error: error.message };
+    revalidatePath("/admin/go");
+    return {};
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Could not delete this document." };
+  }
+}

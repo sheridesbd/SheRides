@@ -22,6 +22,7 @@ const PUBLIC_PATHS = new Set([
   "/partner",
   "/auth/callback",
   "/api/keep-alive",
+  "/api/version",
   "/api/join",
 ]);
 const AUTH_ONLY_PATHS = new Set(["/verification", "/pending-approval", "/verify-phone"]);

@@ -38,6 +38,8 @@ const securityHeaders = [
 
 const nextConfig = {
   reactStrictMode: true,
+  // Lets an installed app notice a newer deploy and refresh itself (see components/pwa/RegisterSW.tsx).
+  env: { NEXT_PUBLIC_BUILD_ID: process.env.VERCEL_GIT_COMMIT_SHA ?? "dev" },
   poweredByHeader: false,
   images: {
     formats: ["image/avif", "image/webp"],

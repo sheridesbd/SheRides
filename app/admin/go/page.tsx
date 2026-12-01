@@ -15,7 +15,10 @@ const DOC_LABEL: Record<(typeof DOC_FIELDS)[number], string> = {
 };
 
 export default async function AdminGoPage() {
-  const { supabase, permissions } = await requireStaff();
+  const { supabase, permissions, role } = await requireStaff();
+
+  // Rides nobody picked up within 3 hours are cancelled (the database also does this every 10 minutes).
+  await createAdminClient()?.rpc("go_expire_stale_rides");
 
   const [{ data: appRows, error: appError }, { data: rideRows, error: rideError }, queueResult, captainResult] = await Promise.all([
     supabase
@@ -48,11 +51,11 @@ export default async function AdminGoPage() {
 
   const applications: AdminGoApplication[] = await Promise.all(
     rowsList.map(async (row: Record<string, unknown>) => {
-      const docs: { label: string; url: string }[] = [];
+      const docs: { label: string; url: string; field: string }[] = [];
       for (const field of DOC_FIELDS) {
         const path = row[field] as string | null;
         const url = path ? signedMap.get(path) : undefined;
-        if (url) docs.push({ label: DOC_LABEL[field], url });
+        if (url) docs.push({ label: DOC_LABEL[field], url, field });
       }
       const profile = (Array.isArray(row.profile) ? row.profile[0] : row.profile) as
         | { full_name: string; username: string; avatar_url: string | null }
@@ -103,6 +106,7 @@ export default async function AdminGoPage() {
             ...ride, passenger: (Array.isArray(ride.passenger) ? ride.passenger[0] : ride.passenger)?.full_name,
           }))}
           captains={permissions.rides ? (captainResult.data ?? []) : []}
+          canResetPassword={role === "admin"}
           assignmentError={queueResult.error?.message ?? captainResult.error?.message ?? null}
         />
       )}
