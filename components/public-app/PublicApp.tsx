@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { MemberStart } from "@/components/auth/DeviceStart";
+import { PassengerJoin, RiderJoin } from "@/components/auth/JoinForms";
 import { ApplyForm } from "@/components/go/ApplyForm";
 import { GoHub } from "@/components/go/GoHub";
 import { RideDetails } from "@/components/go/RideDetails";
@@ -82,13 +82,13 @@ export function PublicApp() {
       <div className={`public-panel ${approved && flow === "partner" && !step && !trip ? "public-panel-wide" : ""}`}>
         <Link className="public-back" href={back}><Icon name="arrow_back" size={18} /> Back</Link>
         {loading ? <p role="status">Loading…</p> : !user ? (
-          <MemberStart key={flow} flow={flow} />
+          flow === "partner" ? <RiderJoin /> : <PassengerJoin />
         ) : !approved && flow === "partner" ? (
           step === "apply" ? <ApplyForm key="rider" role="rider" /> : <GoHub key={`partner:${params.get("submitted") ?? ""}`} flow="partner" />
         ) : !approved ? (
           <section>
-            <h1 className="text-2xl font-bold">Waiting for admin approval</h1>
-            <p className="my-4">Once your membership is approved, you can continue here.</p>
+            <h1 className="text-2xl font-bold">আবেদন জমা হয়েছে</h1>
+            <p className="my-4">অ্যাডমিন অনুমোদনের অপেক্ষায় আছে। অনুমোদন হলে আপনি এখান থেকেই ride book করতে পারবেন।</p>
             <button className="public-action public-mint" type="button" onClick={() => void refreshUser()}>Check approval status</button>
             <button className="public-back ml-2" type="button" onClick={() => void signOut()}>Sign out</button>
           </section>
