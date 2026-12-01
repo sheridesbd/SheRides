@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { PassengerStart, RiderStart } from "@/components/auth/DeviceStart";
+import { MemberStart } from "@/components/auth/DeviceStart";
 import { ApplyForm } from "@/components/go/ApplyForm";
 import { GoHub } from "@/components/go/GoHub";
 import { RideDetails } from "@/components/go/RideDetails";
@@ -82,7 +82,7 @@ export function PublicApp() {
       <div className={`public-panel ${approved && flow === "partner" && !step && !trip ? "public-panel-wide" : ""}`}>
         <Link className="public-back" href={back}><Icon name="arrow_back" size={18} /> Back</Link>
         {loading ? <p role="status">Loading…</p> : !user ? (
-          flow === "partner" ? <RiderStart /> : <PassengerStart />
+          <MemberStart key={flow} flow={flow} />
         ) : !approved && flow === "partner" ? (
           step === "apply" ? <ApplyForm key="rider" role="rider" /> : <GoHub key={`partner:${params.get("submitted") ?? ""}`} flow="partner" />
         ) : !approved ? (
