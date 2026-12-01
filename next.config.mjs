@@ -1,17 +1,22 @@
 /** @type {import('next').NextConfig} */
 const isDev = process.env.NODE_ENV === "development";
 
+// Live project first; the old project stays allowed until its cleanup is finished.
+const SUPABASE_HOSTS = ["seqhingecriewrzpofyj.supabase.co", "irjybaasydqcfuldczeu.supabase.co"];
+const supabaseHttps = SUPABASE_HOSTS.map((host) => `https://${host}`).join(" ");
+const supabaseWss = SUPABASE_HOSTS.map((host) => `wss://${host}`).join(" ");
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com https://images.unsplash.com https://lh3.googleusercontent.com https://irjybaasydqcfuldczeu.supabase.co",
+  `img-src 'self' data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com https://images.unsplash.com https://lh3.googleusercontent.com ${supabaseHttps}`,
   // nominatim.openstreetmap.org = free address search for ride booking pickup/drop-off.
-  "connect-src 'self' https://irjybaasydqcfuldczeu.supabase.co wss://irjybaasydqcfuldczeu.supabase.co https://nominatim.openstreetmap.org https://photon.komoot.io https://tiles.openfreemap.org https://routing.openstreetmap.de https://router.project-osrm.org",
+  `connect-src 'self' ${supabaseHttps} ${supabaseWss} https://nominatim.openstreetmap.org https://photon.komoot.io https://tiles.openfreemap.org https://routing.openstreetmap.de https://router.project-osrm.org`,
   // Map engine (MapLibre) draws the modern map in a web worker.
   "worker-src 'self' blob:",
-  "media-src 'self' blob: https://irjybaasydqcfuldczeu.supabase.co",
+  `media-src 'self' blob: ${supabaseHttps}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -39,7 +44,7 @@ const nextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "images.unsplash.com" },
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
-      { protocol: "https", hostname: "irjybaasydqcfuldczeu.supabase.co" },
+      ...SUPABASE_HOSTS.map((hostname) => ({ protocol: "https", hostname })),
     ],
   },
   async redirects() {
