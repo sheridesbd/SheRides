@@ -5,11 +5,6 @@ const eslintConfig = [
   ...nextCoreWebVitals,
   ...nextTypescript,
   {
-    rules: {
-      // The providers intentionally hydrate browser-backed state and load Supabase
-      // data in effects. These are synchronization effects, not derived-state loops.
-      "react-hooks/set-state-in-effect": "off",
-    },
     ignores: [
       "node_modules/**",
       ".next/**",
@@ -18,6 +13,13 @@ const eslintConfig = [
       "next-env.d.ts",
       "public/vendor/**",
     ],
+  },
+  {
+    rules: {
+      // The providers intentionally hydrate browser-backed state and load Supabase
+      // data in effects. These are synchronization effects, not derived-state loops.
+      "react-hooks/set-state-in-effect": "off",
+    },
   },
 ];
 

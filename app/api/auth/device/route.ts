@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeBdPhone, phoneAuthEmail } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -17,8 +16,6 @@ function tooMany(key: string, max: number) {
   return recent.length > max;
 }
 
-const SELFIE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-const sameName = (a: string, b: string) => a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
 
 /**
  * No sign-up and no sign-in for members.
