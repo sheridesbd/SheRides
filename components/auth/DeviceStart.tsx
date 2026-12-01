@@ -12,18 +12,23 @@ async function start(body: Record<string, string>) {
  * Passenger, first time only: name + mobile, and for a new number one selfie so an admin can see she is a woman.
  * Reinstalled app: the same name + mobile opens her old account (no selfie again).
  */
-function PassengerStart() {
+function PassengerStart({ onLogin }: { onLogin: () => void }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [selfie, setSelfie] = useState<File | null>(null);
   const [askSelfie, setAskSelfie] = useState(false);
+  // Set only when she herself says "I am new": until then a number that is not found never asks for a selfie.
+  const [isNew, setIsNew] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  const [retry, setRetry] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const field = "h-12 w-full rounded-xl border border-[#e4d8ff] bg-white px-4 text-[#2f2347]";
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent, newApplication = isNew) {
     event.preventDefault();
     setError(null);
+    setRetry(false);
     if (askSelfie && !selfie) {
       setError("একটা selfie তুলুন।");
       return;
@@ -32,16 +37,28 @@ function PassengerStart() {
     const form = new FormData();
     form.set("name", name);
     form.set("phone", phone);
+    if (newApplication) form.set("newApplication", "1");
     if (selfie) form.set("selfie", selfie);
-    const res = await fetch("/api/auth/device", { method: "POST", body: form });
-    const result = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; needsSelfie?: boolean };
+    let result: { ok?: boolean; error?: string; needsSelfie?: boolean; notFound?: boolean; retry?: boolean } = {};
+    try {
+      const res = await fetch("/api/auth/device", { method: "POST", body: form });
+      result = await res.json().catch(() => ({ retry: true, error: "সংযোগ হয়নি।" }));
+      if (!res.ok && !result.error) result = { retry: true, error: "সংযোগ হয়নি।" };
+    } catch {
+      result = { retry: true, error: "সংযোগ হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।" };
+    }
     setBusy(false);
+    if (result.notFound) {
+      setNotFound(true);
+      return;
+    }
     if (result.needsSelfie) {
       setAskSelfie(true);
       return;
     }
     if (!result.ok) {
       setError(result.error ?? "আবার চেষ্টা করুন।");
+      setRetry(Boolean(result.retry));
       return;
     }
     window.location.reload();
@@ -60,10 +77,21 @@ function PassengerStart() {
           <input type="file" accept="image/*" capture="user" className="sr-only" onChange={(e) => setSelfie(e.target.files?.[0] ?? null)} />
         </label>
       )}
+      {notFound && !askSelfie && (
+        <div role="alert" className="flex flex-col gap-2 rounded-xl border border-[#e4d8ff] bg-[#f7f2ff] p-4">
+          <p className="text-sm font-semibold text-[#2f2347]">এই নম্বরে কোনো account পাওয়া যায়নি।</p>
+          <button type="button" className="public-action public-light" onClick={() => setNotFound(false)}>নম্বর ঠিক করুন</button>
+          <button type="button" className="public-action public-light" onClick={onLogin}>পুরোনো account-এ email দিয়ে লগইন</button>
+          <button type="button" className="public-action public-mint" onClick={(e) => { setIsNew(true); setNotFound(false); void submit(e as unknown as FormEvent, true); }}>আমি নতুন, আবেদন করব</button>
+        </div>
+      )}
       {error && <p role="alert" className="text-sm text-error">{error}</p>}
-      <button type="submit" disabled={busy} className="public-action public-mint disabled:opacity-60">
-        {busy ? "অপেক্ষা করুন…" : askSelfie ? "পাঠান" : "এগিয়ে যান"}
-      </button>
+      {retry && <button type="submit" disabled={busy} className="public-action public-light disabled:opacity-60">আবার চেষ্টা করুন</button>}
+      {!notFound && !retry && (
+        <button type="submit" disabled={busy} className="public-action public-mint disabled:opacity-60">
+          {busy ? "অপেক্ষা করুন…" : askSelfie ? "পাঠান" : "এগিয়ে যান"}
+        </button>
+      )}
     </form>
   );
 }
@@ -139,7 +167,7 @@ export function MemberStart({ flow }: { flow: "ride" | "partner" }) {
 
   return (
     <section className="flex flex-col gap-3">
-      {choice === "login" ? <ReturningMemberLogin flow={flow} /> : flow === "ride" ? <PassengerStart /> : <RiderStart />}
+      {choice === "login" ? <ReturningMemberLogin flow={flow} /> : flow === "ride" ? <PassengerStart onLogin={() => setChoice("login")} /> : <RiderStart />}
       <button type="button" className="mt-1 text-sm font-semibold text-[#7044f5] underline"
         onClick={() => setChoice(choice === "login" ? "register" : "login")}>
         {choice === "login" ? "মোবাইল দিয়ে এগিয়ে যান" : "আগের অ্যাকাউন্টে লগইন"}

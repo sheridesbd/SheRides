@@ -73,7 +73,9 @@ export async function POST(request: Request) {
     if (tooMany(`passenger:${ip}`, 15)) return NextResponse.json({ error: "অনেকবার চেষ্টা হয়েছে। একটু পরে আবার চেষ্টা করুন।" }, { status: 429 });
     await new Promise((r) => setTimeout(r, 400));
 
-    const { data: phoneRow } = await admin.from("member_phones").select("user_id").eq("phone", phone).maybeSingle();
+    const { data: phoneRow, error: phoneError } = await admin.from("member_phones").select("user_id").eq("phone", phone).maybeSingle();
+    // A database error is not "number not found": never treat her as new, ask her to retry.
+    if (phoneError) return NextResponse.json({ error: "এখন নম্বরটা খুঁজে দেখা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।", retry: true }, { status: 503 });
     if (phoneRow?.user_id) {
       // Reinstalled app: same mobile + same name opens her old account (approval is kept).
       const uid = phoneRow.user_id as string;
@@ -91,6 +93,8 @@ export async function POST(request: Request) {
       return failed ? NextResponse.json({ error: failed }, { status: 500 }) : NextResponse.json({ ok: true, existing: true });
     }
 
+    // Number not found: she chooses (fix the number / log in to her old account / apply as new). A selfie is asked only for a new application.
+    if (String(form.get("newApplication") ?? "") !== "1") return NextResponse.json({ notFound: true });
     if (!(selfie instanceof File) || selfie.size === 0) return NextResponse.json({ needsSelfie: true });
     if (!SELFIE_TYPES.has(selfie.type) || selfie.size > 10 * 1024 * 1024 || selfie.size < 1000) {
       return NextResponse.json({ error: "একটা পরিষ্কার selfie তুলুন (ছবি, ১০ MB এর কম)।" }, { status: 400 });
@@ -122,7 +126,8 @@ export async function POST(request: Request) {
   await new Promise((r) => setTimeout(r, 400));
 
   // Who is this captain? Her mobile first; older accounts made with an email are found by her NID.
-  const { data: phoneRow } = await admin.from("member_phones").select("user_id").eq("phone", phone).maybeSingle();
+  const { data: phoneRow, error: phoneLookupError } = await admin.from("member_phones").select("user_id").eq("phone", phone).maybeSingle();
+  if (phoneLookupError) return NextResponse.json({ error: "এখন নম্বরটা খুঁজে দেখা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।", retry: true }, { status: 503 });
   let userId = (phoneRow?.user_id as string | undefined) ?? null;
   const { data: apps } = await admin
     .from("go_applications")
