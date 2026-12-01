@@ -15,7 +15,7 @@ import {
 } from "@/lib/go";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/auth-context";
-import { compressImage } from "@/lib/storage";
+import { prepareUpload } from "@/lib/image-policy";
 import { PlaceInput } from "./PlaceInput";
 
 const KINDS: { id: GoRideKind; label: string; bn: string }[] = [
@@ -122,7 +122,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
     try {
       const { data } = await supabase.auth.getUser();
       if (!data.user) return;
-      const blob = await compressImage(photo, 1280, 0.8);
+      const blob = await prepareUpload(photo, "photo");
       const path = `${data.user.id}/${rideId}/landmark-${Date.now()}.${blob.type === "image/png" ? "png" : "jpg"}`;
       const up = await supabase.storage.from("ride-landmarks").upload(path, blob, { contentType: blob.type });
       if (!up.error) await supabase.rpc("go_set_landmark_photo", { p_ride_id: rideId, p_path: path });
@@ -308,7 +308,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
       </div>
       {payment === "bkash" && (
         <p className="rounded-2xl bg-[#f3eeff] px-4 py-3 text-sm text-[#4a2e8a]">
-          Captain accept korle tar personal bKash number dekhabe. Oi number-e Send Money kore TrxID dite hobe.
+          Once a captain accepts, you will see her personal bKash number. Send the fare to it with Send Money, then enter the TrxID.
         </p>
       )}
 

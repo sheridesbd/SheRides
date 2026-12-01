@@ -71,50 +71,50 @@ export function BkashPay({ rideId, fare, isRider, refreshKey }: { rideId: string
         <>
           {info.bkash_number ? (
             <>
-              <p className="font-body-sm text-secondary">১. bKash app-e <strong>Send Money</strong> chapo ar nicher number-e <strong>{formatTaka(fare)}</strong> pathao:</p>
+              <p className="font-body-sm text-secondary">1. In the bKash app, choose <strong>Send Money</strong> and send <strong>{formatTaka(fare)}</strong> to this number:</p>
               <button type="button" onClick={() => void copyNumber()} className="flex items-center justify-between rounded-2xl border border-[#e4d8ff] bg-[#f8f4ff] px-4 py-3 text-left">
                 <span className="font-display-lg text-[26px] font-bold tracking-wider text-[#251b3a]">{info.bkash_number}</span>
                 <span className="text-xs font-bold text-[#7044f5]">{copied ? "Copied ✓" : "Copy"}</span>
               </button>
               {!claimed && (
                 <>
-                  <p className="font-body-sm text-secondary">২. bKash-er SMS-e ba app-e <strong>TrxID</strong> ashbe. Seta niche likho:</p>
+                  <p className="font-body-sm text-secondary">2. bKash shows a <strong>TrxID</strong> in the app and by SMS. Enter it below:</p>
                   <input
                     value={trx}
                     onChange={(e) => setTrx(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20))}
-                    placeholder="TrxID, jemon 9AB7C2D3EF"
+                    placeholder="TrxID, for example 9AB7C2D3EF"
                     aria-label="bKash TrxID"
                     className="h-12 w-full rounded-2xl border border-[#e4d8ff] bg-[#f8f4ff] px-4 text-sm uppercase tracking-wider"
                   />
                   <button type="button" disabled={busy || trx.length < 6} aria-busy={busy} onClick={() => void run("go_pay_bkash", { p_ride_id: rideId, p_trx: trx })} className="btn btn-primary w-full">
-                    {busy ? "Pathachhi…" : "Ami pathiye diyechi"}
+                    {busy ? "Sending…" : "I have sent the money"}
                   </button>
                 </>
               )}
-              {claimed && <p className="font-body-sm text-secondary">TrxID <strong>{info.bkash_trx_id}</strong> rider-ke pathano hoyeche. She dekhe confirm korbe.</p>}
+              {claimed && <p className="font-body-sm text-secondary">TrxID <strong>{info.bkash_trx_id}</strong> has been sent to the captain. She will check and confirm it.</p>}
             </>
           ) : (
-            <p className="font-body-sm text-secondary">Rider-er bKash number ekhono pawa jayni. Cash-eo dite paro.</p>
+            <p className="font-body-sm text-secondary">The captain has not added a bKash number yet. You can pay in cash instead.</p>
           )}
         </>
       )}
 
       {isRider && !confirmed && (
         <>
-          {!claimed && <p className="font-body-sm text-secondary">Passenger tomar bKash <strong>{info.bkash_number ?? "—"}</strong> number-e {formatTaka(fare)} pathabe. TrxID dile ekhane dekhabe.</p>}
+          {!claimed && <p className="font-body-sm text-secondary">The passenger will send {formatTaka(fare)} to your bKash number <strong>{info.bkash_number ?? "—"}</strong>. Their TrxID will appear here.</p>}
           {claimed && (
             <>
-              <p className="font-body-sm text-secondary">Passenger-er dewa TrxID: <strong className="tracking-wider">{info.bkash_trx_id}</strong></p>
-              <p className="font-body-sm text-secondary">Tomar bKash-e {formatTaka(fare)} eshechhe ki na dekho, tarpor confirm koro.</p>
+              <p className="font-body-sm text-secondary">TrxID from the passenger: <strong className="tracking-wider">{info.bkash_trx_id}</strong></p>
+              <p className="font-body-sm text-secondary">Check that {formatTaka(fare)} reached your bKash, then confirm.</p>
               <button type="button" disabled={busy} aria-busy={busy} onClick={() => void run("go_confirm_bkash", { p_ride_id: rideId })} className="btn btn-primary w-full">
-                {busy ? "Confirm hochhe…" : "Taka peyechi, confirm"}
+                {busy ? "Confirming…" : "I received the money"}
               </button>
             </>
           )}
         </>
       )}
 
-      {confirmed && <p className="font-body-sm text-secondary">TrxID {info.bkash_trx_id} · rider payment confirm korechhe.</p>}
+      {confirmed && <p className="font-body-sm text-secondary">TrxID {info.bkash_trx_id} · the captain has confirmed the payment.</p>}
       {message && <p role="alert" className="font-body-sm text-error">{message}</p>}
     </section>
   );
