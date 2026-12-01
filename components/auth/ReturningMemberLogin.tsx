@@ -1,13 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { isEmailIdentifier } from "@/lib/phone";
 
 export function ReturningMemberLogin({ flow }: { flow: "ride" | "partner" }) {
   const { signIn } = useAuth();
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,8 +30,9 @@ export function ReturningMemberLogin({ flow }: { flow: "ride" | "partner" }) {
         setError(/too many/i.test(failure) ? "অনেকবার চেষ্টা হয়েছে। একটু পরে আবার চেষ্টা করুন।" : "Email বা password মেলেনি।");
         return;
       }
-      router.replace(`/?flow=${flow}`);
-      router.refresh();
+      // Full reload so the saved session is read fresh and the passenger or rider page loads for her.
+      window.location.replace(`/?flow=${flow}`);
+      return;
     } catch {
       setError("লগইন করা যায়নি। আবার চেষ্টা করুন।");
     } finally {
