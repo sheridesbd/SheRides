@@ -1,0 +1,87 @@
+/* Staff Access: jet black + lavender glass. Pure CSS, no extra libraries. */
+.sa-root {
+  --sa-bg: #07040b;
+  --sa-lav: #a78bfa;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(60rem 36rem at 50% -10%, rgba(167, 139, 250, 0.22), transparent 60%),
+    radial-gradient(40rem 30rem at 100% 100%, rgba(124, 92, 255, 0.14), transparent 60%),
+    radial-gradient(34rem 26rem at 0% 90%, rgba(167, 139, 250, 0.1), transparent 60%),
+    var(--sa-bg);
+  color: #f5f0ff;
+}
+.sa-wrap { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.sa-card {
+  position: relative;
+  width: 100%;
+  padding: 28px 24px 24px;
+  border-radius: 28px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.025) 55%, rgba(167, 139, 250, 0.06));
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  backdrop-filter: blur(26px) saturate(140%);
+  -webkit-backdrop-filter: blur(26px) saturate(140%);
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.08), 0 30px 80px -20px rgba(0, 0, 0, 0.85), 0 0 90px -30px rgba(167, 139, 250, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  animation: sa-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.sa-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(196, 181, 253, 0.85), transparent);
+  border-radius: 28px 28px 0 0;
+}
+.sa-logo { display: grid; place-items: center; margin-bottom: 6px; filter: drop-shadow(0 12px 30px rgba(167, 139, 250, 0.35)); animation: sa-float 6s ease-in-out infinite; }
+.sa-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  color: #d8ccff; background: rgba(167, 139, 250, 0.12); border: 1px solid rgba(167, 139, 250, 0.35);
+}
+.sa-pill .sa-dot { width: 7px; height: 7px; border-radius: 50%; background: #7ef0b5; box-shadow: 0 0 10px #7ef0b5; animation: sa-pulse 2.4s ease-in-out infinite; }
+.sa-title { margin: 14px 0 2px; font-size: 1.85rem; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; text-align: center; color: #fff; }
+.sa-sub { margin: 0 0 20px; text-align: center; font-size: 0.95rem; color: rgba(226, 217, 255, 0.72); }
+.sa-label { display: grid; gap: 6px; font-size: 0.82rem; font-weight: 600; color: #e6ddff; }
+.sa-field { position: relative; }
+.sa-input {
+  width: 100%; height: 52px; padding: 0 48px 0 44px; border-radius: 16px; font-size: 16px; color: #fff;
+  background: rgba(7, 4, 11, 0.55); border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+.sa-input::placeholder { color: rgba(226, 217, 255, 0.38); }
+.sa-input:hover { border-color: rgba(167, 139, 250, 0.45); }
+.sa-input:focus { outline: none; border-color: var(--sa-lav); box-shadow: 0 0 0 4px rgba(167, 139, 250, 0.22); background: rgba(7, 4, 11, 0.75); }
+.sa-input[aria-invalid="true"] { border-color: #ff8fa3; }
+.sa-lead { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: rgba(196, 181, 253, 0.85); pointer-events: none; display: grid; }
+.sa-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: rgba(216, 204, 255, 0.85); background: transparent; border: 0; cursor: pointer; }
+.sa-eye:hover { color: #fff; background: rgba(167, 139, 250, 0.15); }
+.sa-eye:focus-visible, .sa-link:focus-visible, .sa-btn:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 3px; }
+.sa-btn {
+  position: relative; overflow: hidden; width: 100%; height: 54px; border: 0; border-radius: 16px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 1rem; font-weight: 800; letter-spacing: 0.01em; color: #1a0f33;
+  background: linear-gradient(135deg, #ddd3ff 0%, #a78bfa 48%, #8b6cf6 100%);
+  box-shadow: 0 12px 30px -8px rgba(167, 139, 250, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: transform 0.15s, box-shadow 0.2s, filter 0.2s;
+}
+.sa-btn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.5) 50%, transparent 70%); transform: translateX(-120%); transition: transform 0.7s; }
+.sa-btn:hover:not(:disabled)::after { transform: translateX(120%); }
+.sa-btn:hover:not(:disabled) { filter: brightness(1.05); box-shadow: 0 16px 38px -8px rgba(167, 139, 250, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.55); }
+.sa-btn:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
+.sa-btn:disabled { cursor: progress; filter: saturate(0.7) brightness(0.9); }
+.sa-btn.sa-ok { background: linear-gradient(135deg, #b9f5d4, #7ef0b5 55%, #4fd89a); box-shadow: 0 12px 30px -8px rgba(126, 240, 181, 0.6); }
+.sa-spin { width: 20px; height: 20px; border-radius: 50%; border: 3px solid rgba(26, 15, 51, 0.25); border-top-color: #1a0f33; animation: sa-rot 0.8s linear infinite; }
+.sa-link { background: none; border: 0; padding: 8px 4px; cursor: pointer; font-size: 0.88rem; font-weight: 600; color: #c4b5fd; text-decoration: underline; text-decoration-color: rgba(196, 181, 253, 0.4); text-underline-offset: 4px; }
+.sa-link:hover { color: #fff; }
+.sa-msg { display: flex; gap: 8px; align-items: flex-start; padding: 11px 13px; border-radius: 14px; font-size: 0.88rem; line-height: 1.4; animation: sa-rise 0.35s both; }
+.sa-msg.sa-err { color: #ffd3dc; background: rgba(255, 99, 132, 0.12); border: 1px solid rgba(255, 143, 163, 0.4); }
+.sa-msg.sa-good { color: #d5ffe9; background: rgba(126, 240, 181, 0.1); border: 1px solid rgba(126, 240, 181, 0.4); }
+.sa-foot { font-size: 0.78rem; color: rgba(216, 204, 255, 0.5); text-align: center; }
+@keyframes sa-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes sa-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes sa-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes sa-rot { to { transform: rotate(360deg); } }
+@media (max-width: 380px) { .sa-card { padding: 22px 16px 18px; border-radius: 24px; } .sa-title { font-size: 1.6rem; } }
+@media (prefers-reduced-motion: reduce) { .sa-card, .sa-logo, .sa-msg, .sa-pill .sa-dot, .sa-btn::after { animation: none; transition: none; } .sa-spin { animation-duration: 2s; } }

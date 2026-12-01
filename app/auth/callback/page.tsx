@@ -102,7 +102,8 @@ function CallbackInner() {
   async function savePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage(null);
-    if (password.length < 6) return setMessage("Use at least 6 characters.");
+    const staffReset = params.get("staff") === "1";
+    if (password.length < (staffReset ? 10 : 6)) return setMessage(`Use at least ${staffReset ? 10 : 6} characters.`);
     if (password !== confirm) return setMessage("The two passwords do not match.");
     const supabase = createClient();
     if (!supabase) return;
@@ -111,7 +112,7 @@ function CallbackInner() {
     setBusy(false);
     if (error) return setMessage(error.message);
     setStage("done");
-    window.setTimeout(() => router.replace("/go"), 1500);
+    window.setTimeout(() => router.replace(staffReset ? "/admin" : "/go"), 1500);
   }
 
   const inputClass =
