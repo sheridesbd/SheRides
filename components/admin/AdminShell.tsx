@@ -8,9 +8,9 @@ import "@/components/public-app/public-app.css";
 import type { StaffPermissions } from "@/lib/admin/permissions";
 
 const nav = [
+  { href: "/admin", label: "Dashboard", short: "Home", icon: "dashboard", exact: true },
   { href: "/admin/go", label: "Riders", short: "Riders", icon: "sports_motorsports", moderator: true },
   { href: "/admin/places", label: "Places", short: "Places", icon: "add_location_alt", moderator: true },
-  { href: "/admin", label: "Dashboard", short: "Home", icon: "dashboard", exact: true },
   { href: "/admin/users", label: "Accounts", short: "Accounts", icon: "group" },
   { href: "/admin/user-details", label: "Contacts", short: "Contacts", icon: "badge" },
 ];
