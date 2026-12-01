@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { OldRiderLogin } from "@/components/auth/OldRiderLogin";
+import { useAuth } from "@/lib/auth-context";
 
 async function start(body: Record<string, string>) {
   const res = await fetch("/api/auth/device", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -72,6 +74,7 @@ export function PassengerStart() {
  * A new mobile asks for her name once, then she goes straight to the rider form.
  */
 export function RiderStart() {
+  const { user } = useAuth();
   const [phone, setPhone] = useState("");
   const [nid, setNid] = useState("");
   const [name, setName] = useState("");
@@ -98,6 +101,7 @@ export function RiderStart() {
   }
 
   return (
+    <div className="flex flex-col gap-3">
     <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
       <h1 className="text-2xl font-bold">Become a Partner</h1>
       <p className="text-sm text-[#5e5276]">
@@ -116,5 +120,7 @@ export function RiderStart() {
         {busy ? "অপেক্ষা করুন…" : askName ? "পরের ধাপ" : "এগিয়ে যান"}
       </button>
     </form>
+    {!user && !askName && <OldRiderLogin />}
+    </div>
   );
 }

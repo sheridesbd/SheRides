@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { RideDeck } from "@/components/go/BookRide";
 import { RiderMode } from "@/components/go/RiderMode";
 import { RiderStart } from "@/components/auth/DeviceStart";
+import { RiderPhonePrompt } from "@/components/go/RiderPhonePrompt";
 import { Icon } from "@/components/ui/Icon";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -132,6 +133,7 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
       <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-4 px-4 py-5 sm:px-6 sm:py-8">
         <h1 className="text-2xl font-bold">Rider Mode</h1>
         {notices}
+        {apps && canRide && <RiderPhonePrompt />}
         {apps && canRide && <RiderMode />}
         {apps && !canRide && (
           <section className="card-surface p-5 flex items-start gap-3" aria-label="bKash number locked">
