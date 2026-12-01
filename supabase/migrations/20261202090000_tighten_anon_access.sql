@@ -48,7 +48,7 @@ begin
 end $$;
 
 -- Public buckets serve files by URL without a SELECT policy; a broad policy only lets
--- clients list every file name. Remove broad read policies on avatars/posts.
+-- clients list every file name. Remove the broad read policies on avatars/posts.
 do $$
 declare
   r record;
@@ -57,8 +57,7 @@ begin
     select policyname
     from pg_policies
     where schemaname = 'storage' and tablename = 'objects' and cmd = 'SELECT'
-      and (coalesce(qual, '') ~ $q$bucket_id\s*=\s*'(avatars|posts)'$q$ or coalesce(qual, '') ~ $q$bucket_id = 'avatars'|bucket_id = 'posts'$q$)
-      and coalesce(qual, '') !~ 'auth\.uid|owner|foldername'
+      and (policyname = 'Avatar images are public' or policyname ilike 'Post images%')
   loop
     execute format('drop policy %I on storage.objects', r.policyname);
   end loop;
