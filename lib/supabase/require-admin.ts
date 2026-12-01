@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { loadPermissions, type StaffPermission } from "@/lib/admin/permissions";
 import { createAdminClient } from "./admin";
 import { createServerSupabase } from "./server";
 
@@ -44,5 +45,13 @@ export async function requireStaff() {
   const staff = await loadStaff();
   const role = staff.profile?.role;
   if (role !== "admin" && role !== "moderator") redirect("/");
-  return { ...staff, role: role as StaffRole };
+  const permissions = await loadPermissions(staff.supabase, staff.user.id, role as StaffRole);
+  return { ...staff, role: role as StaffRole, permissions };
+}
+
+/** Staff guard that also requires one permission. Admins always pass; moderators need it granted. */
+export async function requirePermission(permission: StaffPermission) {
+  const staff = await requireStaff();
+  if (!staff.permissions[permission]) redirect("/admin/go?denied=1");
+  return staff;
 }

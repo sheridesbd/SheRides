@@ -1,91 +1,173 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
-import "@/components/public-app/public-app.css";
+import "./staff-login.css";
 
-/** Admin and moderator sign-in: email only. A one-time login link is emailed; no password. */
+type View = "login" | "recover";
+
+/** Admin and moderator sign-in: email + password, with password recovery. */
 export function StaffLoginPanel() {
+  const [view, setView] = useState<View>("login");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showEmail, setShowEmail] = useState(false);
-  const linkState = useSearchParams().get("link");
+  const [notice, setNotice] = useState<string | null>(null);
+  const linkProblem = useSearchParams().get("link");
 
-  async function submit(event: FormEvent) {
+  function switchView(next: View) {
+    setView(next);
+    setError(null);
+    setNotice(null);
+    setPassword("");
+  }
+
+  async function signIn(event: FormEvent) {
     event.preventDefault();
+    if (busy || done) return;
     setError(null);
     setBusy(true);
     try {
-      const res = await fetch("/api/auth/staff-link", {
+      const res = await fetch("/api/auth/staff-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, password }),
       });
-      const data = (await res.json()) as { ok?: string; error?: string };
-      if (data.ok) setSent(data.ok);
-      else setError(data.error ?? "Could not send the login link.");
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; next?: string; error?: string };
+      if (res.ok && data.ok) {
+        setDone(true);
+        window.setTimeout(() => window.location.assign(data.next ?? "/admin"), 700);
+        return;
+      }
+      setError(data.error ?? "Could not sign in. Try again.");
     } catch {
-      setError("No connection. Try again.");
+      setError("No connection. Check your internet and try again.");
     } finally {
       setBusy(false);
     }
   }
 
+  async function recover(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const res = await fetch("/api/auth/staff-recovery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: string; error?: string };
+      if (res.ok && data.ok) setNotice(data.ok);
+      else setError(data.error ?? "Could not send the reset email.");
+    } catch {
+      setError("No connection. Check your internet and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const recovering = view === "recover";
+
   return (
-    <main className="public-app public-app-home">
-      <div className="public-panel staff-login">
-        <div className="mb-4 flex justify-center">
-          <Logo variant="lockup" tone="light" height={110} priority suffix="Admin" />
-        </div>
-        <h1 className="text-2xl font-extrabold text-[#251b3a]">Admin &amp; Moderator</h1>
-        <p className="mt-1 mb-4 text-sm text-[#5e5276]">
-          আপনার <b>private staff login link</b> ফোনে একবার খুলুন — সরাসরি panel খুলে যাবে, পাসওয়ার্ড বা ইমেইল লাগবে না। এরপর ঐ ফোনে আর কিছু লাগবে না।
-        </p>
-        {linkState && (
-          <p className="install-card install-warn mb-4 text-sm" role="alert">
-            {linkState === "setup"
-              ? "Login এখন চালু করা যাচ্ছে না। একটু পরে আবার লিংকটা খুলুন।"
-              : "এই লিংকটা আর কাজ করছে না। Main admin-এর কাছে নতুন লিংক চান।"}
-          </p>
-        )}
-        {!showEmail && !sent ? (
-          <button type="button" className="install-link" onClick={() => setShowEmail(true)}>
-            লিংক নেই? ইমেইলে login পাঠান (শুধু main admin)
-          </button>
-        ) : sent ? (
-          <div className="install-card" role="status">
-            <p className="install-card-title"><Icon name="mark_email_read" size={22} /> ইমেইল চেক করুন</p>
-            <p className="text-sm">{sent}</p>
-            <p className="text-sm text-[#5e5276]">লিংকটা যেকোনো ফোন বা কম্পিউটারে খুললেই হবে। লিংক ১ ঘণ্টা কাজ করে।</p>
-            <button type="button" className="public-back mt-2 mb-0" onClick={() => setSent(null)}>আবার পাঠান</button>
+    <main className="sa-root">
+      <div className="sa-wrap">
+        <section className="sa-card" aria-labelledby="sa-title">
+          <div className="sa-logo">
+            <Logo variant="lockup" height={150} priority />
           </div>
-        ) : (
-          <form onSubmit={(e) => void submit(e)} className="grid gap-3">
-            <label className="grid gap-1.5 text-sm font-semibold text-[#251b3a]">
+          <div className="grid justify-items-center">
+            <span className="sa-pill">
+              <span className="sa-dot" aria-hidden="true" />
+              <Icon name="verified_user" size={15} filled /> Secure Portal
+            </span>
+            <h1 id="sa-title" className="sa-title">{recovering ? "Reset Password" : "Staff Access"}</h1>
+            <p className="sa-sub">{recovering ? "We will email a reset link to staff accounts." : "Admin & Moderator Portal"}</p>
+          </div>
+
+          {linkProblem && !recovering && (
+            <p className="sa-msg sa-err mb-4" role="alert">
+              <Icon name="block" size={18} /> This private link is no longer valid. Sign in with your email and password.
+            </p>
+          )}
+
+          <form onSubmit={(e) => void (recovering ? recover(e) : signIn(e))} className="grid gap-4" noValidate={false}>
+            <label className="sa-label">
               Email
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                inputMode="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@email.com"
-                className="h-12 rounded-2xl border border-[#e4d8ff] bg-[#f8f4ff] px-4 text-base"
-              />
+              <span className="sa-field">
+                <span className="sa-lead"><Icon name="mail" size={20} /></span>
+                <input
+                  className="sa-input"
+                  type="email"
+                  name="email"
+                  required
+                  autoComplete="username"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@sherides.online"
+                  aria-invalid={Boolean(error) || undefined}
+                />
+              </span>
             </label>
-            <button type="submit" disabled={busy} className="public-action public-mint w-full">
-              <Icon name="forward_to_inbox" size={22} /> {busy ? "পাঠানো হচ্ছে…" : "Login লিংক পাঠান"}
+
+            {!recovering && (
+              <label className="sa-label">
+                Password
+                <span className="sa-field">
+                  <span className="sa-lead"><Icon name="lock" size={20} /></span>
+                  <input
+                    className="sa-input"
+                    type={show ? "text" : "password"}
+                    name="password"
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Your password"
+                    aria-invalid={Boolean(error) || undefined}
+                  />
+                  <button
+                    type="button"
+                    className="sa-eye"
+                    onClick={() => setShow((v) => !v)}
+                    aria-label={show ? "Hide password" : "Show password"}
+                    aria-pressed={show}
+                  >
+                    <Icon name={show ? "visibility_off" : "visibility"} size={22} />
+                  </button>
+                </span>
+              </label>
+            )}
+
+            <div aria-live="polite" className="grid gap-3 empty:hidden">
+              {error && <p className="sa-msg sa-err" role="alert"><Icon name="block" size={18} /> {error}</p>}
+              {notice && <p className="sa-msg sa-good" role="status"><Icon name="mark_email_read" size={18} /> {notice}</p>}
+              {done && <p className="sa-msg sa-good" role="status"><Icon name="check_circle" size={18} /> Signed in. Opening your dashboard…</p>}
+            </div>
+
+            <button type="submit" className={`sa-btn${done ? " sa-ok" : ""}`} disabled={busy || done} aria-busy={busy}>
+              {busy ? <span className="sa-spin" aria-hidden="true" /> : done ? <Icon name="check_circle" size={22} filled /> : null}
+              {busy ? (recovering ? "Sending…" : "Signing in…") : done ? "Welcome back" : recovering ? "Send reset link" : (<>Sign In <Icon name="arrow_forward" size={20} /></>)}
             </button>
-            {error && <p className="text-sm text-[#a82144]" role="alert">{error}</p>}
+
+            <div className="flex justify-center">
+              <button type="button" className="sa-link" onClick={() => switchView(recovering ? "login" : "recover")}>
+                {recovering ? "Back to sign in" : "Forgot password?"}
+              </button>
+            </div>
           </form>
-        )}
-        <Link href="/" className="install-link mt-5">যাত্রী বা রাইডার? এখানে যান →</Link>
+        </section>
+        <p className="sa-foot">© 2026 SheRides Bangladesh</p>
       </div>
     </main>
   );

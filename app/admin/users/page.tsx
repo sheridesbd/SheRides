@@ -1,6 +1,7 @@
 import { StaffCard } from "@/components/admin/StaffCard";
 import { UsersTable } from "@/components/admin/UsersTable";
 import { listStaff } from "@/lib/admin/staff";
+import { loadPermissions } from "@/lib/admin/permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { BackLink } from "@/components/ui/BackLink";
 import { loadAdminUsers } from "@/lib/admin/queries";
@@ -10,7 +11,10 @@ export default async function AdminUsersPage() {
   const { user, profile, supabase } = await requireAdmin();
   const { users, error } = await loadAdminUsers(supabase);
   const service = createAdminClient();
-  const staff = service ? await listStaff(service) : [];
+  const baseStaff = service ? await listStaff(service) : [];
+  const staff = service
+    ? await Promise.all(baseStaff.map(async (s) => ({ ...s, permissions: s.role === "moderator" ? await loadPermissions(service, s.id, "moderator") : undefined })))
+    : [];
   const currentUserId = profile?.id ?? (user.id !== "open-access" ? user.id : null);
 
   return (

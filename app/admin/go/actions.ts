@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { reviewInputError } from "@/lib/approval";
-import { requireStaff } from "@/lib/supabase/require-admin";
+import { requirePermission } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -14,7 +14,7 @@ export async function reviewGoApplication(applicationId: string, status: string,
   const invalid = reviewInputError(status, notes);
   if (invalid) return { error: invalid };
   try {
-    await requireStaff();
+    await requirePermission("review");
     // The review RPC checks auth.uid() is an admin, so it must run with the admin's own session.
     const session = await createServerSupabase();
     if (!session) return { error: "Supabase is not configured." };
@@ -45,7 +45,7 @@ export async function reviewMember(userId: string, status: "approved" | "rejecte
   const note = reason.trim().slice(0, 500);
   if (status === "rejected" && note.length < 2) return { error: "Write a short reason before rejecting." };
   try {
-    const { profile } = await requireStaff();
+    const { profile } = await requirePermission("review");
     const admin = createAdminClient();
     if (!admin) return { error: "Member approval is not configured on this server." };
     const { data: target } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
@@ -77,7 +77,7 @@ export async function reviewPartnerApplication(applicationId: string, status: st
   const invalid = reviewInputError(status, notes);
   if (invalid) return { error: invalid };
   try {
-    await requireStaff();
+    await requirePermission("review");
     const session = await createServerSupabase();
     if (!session) return { error: "Supabase is not configured." };
     const { error } = await session.rpc("admin_review_partner_application", {
@@ -96,7 +96,7 @@ export async function reviewPartnerApplication(applicationId: string, status: st
 export async function adminCancelGoRide(rideId: string) {
   if (!UUID.test(rideId)) return { error: "Invalid request." };
   try {
-    await requireStaff();
+    await requirePermission("rides");
     const session = await createServerSupabase();
     if (!session) return { error: "Supabase is not configured." };
     const { error } = await session.rpc("go_cancel_ride", { p_ride_id: rideId, p_reason: "Cancelled by SheRides admin" });
@@ -110,7 +110,7 @@ export async function adminCancelGoRide(rideId: string) {
 
 export async function adminAssignGoRide(rideId: string, riderId: string) {
   if (!UUID.test(rideId) || !UUID.test(riderId)) return { error: "Select an approved captain." };
-  await requireStaff();
+  await requirePermission("rides");
   const session = await createServerSupabase();
   if (!session) return { error: "Supabase is not configured." };
   const { error } = await session.rpc("go_admin_assign_ride", { p_ride_id: rideId, p_rider_id: riderId });
@@ -123,7 +123,7 @@ export async function adminAssignGoRide(rideId: string, riderId: string) {
 /** Staff set the final fare (hire hours, extra km) before the ride starts. */
 export async function adminSetRideFare(rideId: string, fare: number) {
   if (!UUID.test(rideId) || !Number.isInteger(fare) || fare < 0 || fare > 50000) return { error: "Enter a fare between ৳0 and ৳50,000." };
-  await requireStaff();
+  await requirePermission("rides");
   const session = await createServerSupabase();
   if (!session) return { error: "Supabase is not configured." };
   const { error } = await session.rpc("go_admin_set_fare", { p_ride_id: rideId, p_fare: fare });

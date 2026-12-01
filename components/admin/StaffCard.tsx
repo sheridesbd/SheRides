@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { addModerator, createStaffLink, removeModerator, revokeStaffLinks, setStaffPin } from "@/app/admin/staff-actions";
+import { addModerator, createStaffLink, removeModerator, revokeStaffLinks, setModeratorPermissions, setStaffPin } from "@/app/admin/staff-actions";
+import { PERMISSION_LABELS, type StaffPermission, type StaffPermissions } from "@/lib/admin/permissions";
 
-type Staff = { id: string; name: string; role: "admin" | "moderator"; email: string };
+type Staff = { id: string; name: string; role: "admin" | "moderator"; email: string; permissions?: StaffPermissions };
 type Result = { ok?: string; error?: string; link?: string };
 
 export function StaffCard({ staff }: { staff: Staff[] }) {
@@ -25,8 +26,7 @@ export function StaffCard({ staff }: { staff: Staff[] }) {
       <div>
         <h2 className="font-headline-md text-[20px] font-bold">Admins &amp; moderators</h2>
         <p className="font-body-sm text-secondary">
-          প্রত্যেক staff-এর একটা private login link থাকে। লিংকটা একবার ফোনে খুললেই ঢুকে যাবে, পাসওয়ার্ড বা ইমেইল লাগবে না। লিংকটা
-          শুধু তাকেই পাঠান — যার কাছে লিংক থাকবে সে-ই ঢুকতে পারবে। Moderator শুধু Approvals (রাইডার approve, pre-booking, ride) দেখতে পারে।
+          Staff sign in at /admin-login with email and password. A private login link also works. Choose below what each moderator is allowed to do; admins can do everything.
         </p>
       </div>
 
@@ -66,6 +66,26 @@ export function StaffCard({ staff }: { staff: Staff[] }) {
                 </button>
               )}
             </div>
+            {s.role === "moderator" && s.permissions && (
+              <fieldset className="basis-full flex flex-wrap gap-x-5 gap-y-2 border-t border-surface-border pt-3" disabled={pending}>
+                <legend className="sr-only">Moderator permissions</legend>
+                {(Object.keys(PERMISSION_LABELS) as StaffPermission[]).map((key) => (
+                  <label key={key} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5"
+                      defaultChecked={s.permissions?.[key]}
+                      onChange={(e) => {
+                        const next = { ...(s.permissions as StaffPermissions), [key]: e.target.checked };
+                        s.permissions = next;
+                        run(() => setModeratorPermissions(s.id, next));
+                      }}
+                    />
+                    {PERMISSION_LABELS[key]}
+                  </label>
+                ))}
+              </fieldset>
+            )}
           </li>
         ))}
       </ul>

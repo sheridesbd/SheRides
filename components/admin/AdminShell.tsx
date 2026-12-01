@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
 import "@/components/public-app/public-app.css";
+import type { StaffPermissions } from "@/lib/admin/permissions";
 
 const nav = [
   { href: "/admin/go", label: "Riders", short: "Riders", icon: "sports_motorsports", moderator: true },
@@ -19,14 +20,18 @@ export function AdminShell({
   adminName,
   role = "admin",
   queueCount = 0,
+  permissions,
 }: {
   children: React.ReactNode;
   adminName?: string;
   role?: "admin" | "moderator";
   queueCount?: number;
+  permissions?: StaffPermissions;
 }) {
   const pathname = usePathname();
-  const items = role === "moderator" ? nav.filter((item) => "moderator" in item) : nav;
+  const allowed = (href: string) =>
+    !permissions || (href === "/admin/go" ? permissions.review || permissions.rides : href === "/admin/places" ? permissions.places : true);
+  const items = (role === "moderator" ? nav.filter((item) => "moderator" in item) : nav).filter((item) => allowed(item.href));
   const isMod = role === "moderator";
   const count = (href: string) => (href === "/admin/go" ? queueCount : 0);
   const active = (item: (typeof nav)[number]) => (item.exact ? pathname === item.href : pathname.startsWith(item.href));
