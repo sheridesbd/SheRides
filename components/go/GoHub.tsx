@@ -110,7 +110,7 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
     <>
       {submitted && (
         <p className="card-surface p-4 font-body-sm flex items-center gap-2">
-          <Icon name="task_alt" className="text-green-600" /> Application sent. You will get a notification once an admin approves it.
+          <Icon name="task_alt" className="text-green-600" /> আবেদন গ্রহণ হয়েছে। অ্যাডমিন অনুমোদন দিলে আপনি notification পাবেন।
         </p>
       )}
       {error && <p className="card-surface p-4 font-body-sm text-error">{error}</p>}

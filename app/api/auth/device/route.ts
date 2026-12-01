@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeBdPhone, phoneAuthEmail } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { createMember, openSession } from "@/lib/server/member-session";
 
 export const dynamic = "force-dynamic";
 
@@ -14,25 +15,6 @@ function tooMany(key: string, max: number) {
   recent.push(now);
   hits.set(key, recent);
   return recent.length > max;
-}
-
-async function openSession(admin: SupabaseClient, email: string) {
-  const session = await createServerSupabase();
-  if (!session) return "Login is not configured on the server.";
-  const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
-  const tokenHash = link.data?.properties?.hashed_token;
-  if (link.error || !tokenHash) return "Could not open SheRides. Try again.";
-  const { error } = await session.auth.verifyOtp({ type: "magiclink", token_hash: tokenHash });
-  return error ? "Could not open SheRides. Try again." : null;
-}
-
-async function createMember(admin: SupabaseClient, email: string, meta: Record<string, string>, verified: boolean) {
-  const password = `${crypto.randomUUID()}${crypto.randomUUID()}`;
-  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: meta });
-  const id = created.data.user?.id;
-  if (created.error || !id) return { error: created.error?.message ?? "Could not create the account." };
-  if (verified) await admin.from("profiles").update({ verified: true }).eq("id", id);
-  return { id };
 }
 
 const SELFIE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -54,7 +36,6 @@ export async function POST(request: Request) {
   const { data: me } = current ? await current.auth.getUser() : { data: { user: null } };
   const signedIn = me.user?.id ?? null;
   const isMultipart = (request.headers.get("content-type") ?? "").includes("multipart/form-data");
-  if (signedIn && isMultipart) return NextResponse.json({ ok: true });
   // A captain may be signed in on this phone with a second account that has no rider application
   // (e.g. she signed up twice). Mobile + NID then switches the phone to her real captain account.
   if (signedIn) {
@@ -62,52 +43,7 @@ export async function POST(request: Request) {
     if (own) return NextResponse.json({ ok: true, existing: true });
   }
 
-  if (isMultipart) {
-    const form = await request.formData().catch(() => null);
-    if (!form) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
-    const name = String(form.get("name") ?? "").trim().slice(0, 80);
-    const phone = normalizeBdPhone(String(form.get("phone") ?? ""));
-    const selfie = form.get("selfie");
-    if (name.length < 2) return NextResponse.json({ error: "আপনার নাম দিন।" }, { status: 400 });
-    if (!phone) return NextResponse.json({ error: "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)।" }, { status: 400 });
-    if (tooMany(`passenger:${ip}`, 15)) return NextResponse.json({ error: "অনেকবার চেষ্টা হয়েছে। একটু পরে আবার চেষ্টা করুন।" }, { status: 429 });
-    await new Promise((r) => setTimeout(r, 400));
-
-    const { data: phoneRow, error: phoneError } = await admin.from("member_phones").select("user_id").eq("phone", phone).maybeSingle();
-    // A database error is not "number not found": never treat her as new, ask her to retry.
-    if (phoneError) return NextResponse.json({ error: "এখন নম্বরটা খুঁজে দেখা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।", retry: true }, { status: 503 });
-    if (phoneRow?.user_id) {
-      // Reinstalled app: same mobile + same name opens her old account (approval is kept).
-      const uid = phoneRow.user_id as string;
-      const { data: profile } = await admin.from("profiles").select("full_name, role").eq("id", uid).maybeSingle();
-      if (profile?.role === "admin" || profile?.role === "moderator") return NextResponse.json({ error: "Staff use their own admin link." }, { status: 403 });
-      const { data: captain } = await admin.from("go_applications").select("id").eq("user_id", uid).eq("role", "rider").maybeSingle();
-      if (captain) return NextResponse.json({ error: "আপনি rider। Back চেপে Become a Partner এ মোবাইল + NID দিন।" }, { status: 409 });
-      if (!profile || !sameName(String(profile.full_name ?? ""), name)) {
-        return NextResponse.json({ error: "এই নম্বরে আগে অন্য নামে account আছে। আগের নামটা হুবহু দিন।" }, { status: 401 });
-      }
-      const { data: user } = await admin.auth.admin.getUserById(uid);
-      const email = user.user?.email;
-      if (!email) return NextResponse.json({ error: "Account problem. Ask the admin." }, { status: 500 });
-      const failed = await openSession(admin, email);
-      return failed ? NextResponse.json({ error: failed }, { status: 500 }) : NextResponse.json({ ok: true, existing: true });
-    }
-
-    // Number not found: she chooses (fix the number / log in to her old account / apply as new). A selfie is asked only for a new application.
-    if (String(form.get("newApplication") ?? "") !== "1") return NextResponse.json({ notFound: true });
-    if (!(selfie instanceof File) || selfie.size === 0) return NextResponse.json({ needsSelfie: true });
-    if (!SELFIE_TYPES.has(selfie.type) || selfie.size > 10 * 1024 * 1024 || selfie.size < 1000) {
-      return NextResponse.json({ error: "একটা পরিষ্কার selfie তুলুন (ছবি, ১০ MB এর কম)।" }, { status: 400 });
-    }
-    const made = await createMember(admin, phoneAuthEmail(phone), { full_name: name, username: phone, phone }, false);
-    if (made.error || !made.id) return NextResponse.json({ error: made.error ?? "Could not create the account." }, { status: 500 });
-    const ext = selfie.type === "image/png" ? "png" : selfie.type === "image/webp" ? "webp" : "jpg";
-    const path = `${made.id}/go/passenger-selfie-${crypto.randomUUID()}.${ext}`;
-    const up = await admin.storage.from("verifications").upload(path, selfie, { contentType: selfie.type, upsert: false });
-    if (!up.error) await admin.auth.admin.updateUserById(made.id, { user_metadata: { full_name: name, username: phone, phone, selfie_path: path } });
-    const failed = await openSession(admin, phoneAuthEmail(phone));
-    return failed ? NextResponse.json({ error: failed }, { status: 500 }) : NextResponse.json({ ok: true, existing: false });
-  }
+  if (isMultipart) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
 
   let body: { kind?: unknown; phone?: unknown; nid?: unknown; name?: unknown };
   try {
