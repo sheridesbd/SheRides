@@ -6,20 +6,52 @@ import { normalizeChassis } from "@/lib/go-application";
 
 const field = "h-12 w-full rounded-xl border border-[#e4d8ff] bg-white px-4 text-[#2f2347]";
 
+/** Phone photos are often 3–8 MB each; Vercel rejects a request above ~4.5 MB. Shrink images before upload. */
+async function shrinkImage(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bmp.width * scale));
+    canvas.height = Math.max(1, Math.round(bmp.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+    if (!blob || blob.size < 1000 || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
 function PickFile({ label, hint, file, onPick, selfie, optional }: { label: string; hint: string; file: File | null; onPick: (f: File | null) => void; selfie?: boolean; optional?: boolean }) {
+  const [note, setNote] = useState<string | null>(null);
+  async function pick(raw: File | null) {
+    setNote(null);
+    if (!raw) return onPick(null);
+    if (raw.type === "application/pdf" && raw.size > 1.2 * 1024 * 1024) {
+      setNote("PDF বড় (১ MB-এর বেশি)। ছবি তুলে দিন।");
+      return onPick(null);
+    }
+    onPick(await shrinkImage(raw));
+  }
   return (
     <label className="flex cursor-pointer flex-col gap-1 rounded-xl border-2 border-dashed border-[#c9b6ff] bg-[#f7f2ff] p-4 text-center">
       <span className="text-sm font-semibold text-[#7044f5]">
         {file ? `✓ ${label} নেওয়া হয়েছে (বদলাতে আবার tap করুন)` : `${selfie ? "📷" : "📄"} ${label}${optional ? " (ঐচ্ছিক)" : ""}`}
       </span>
       <span className="text-xs text-[#5e5276]">{hint}</span>
+      {note ? <span className="text-xs font-semibold text-[#b3261e]">{note}</span> : null}
       <input
         type="file"
         accept={selfie ? "image/*" : "image/*,application/pdf"}
         {...(selfie ? { capture: "user" as const } : {})}
         className="sr-only"
         aria-label={label}
-        onChange={(e) => onPick(e.target.files?.[0] ?? null)}
+        onChange={(e) => void pick(e.target.files?.[0] ?? null)}
       />
     </label>
   );
@@ -39,6 +71,7 @@ type Result = { ok?: boolean; error?: string; retry?: boolean };
 async function send(form: FormData): Promise<Result> {
   try {
     const res = await fetch("/api/join", { method: "POST", body: form });
+    if (res.status === 413) return { error: "ছবিগুলো বেশি বড়। ছবি আবার বেছে নিন, অথবা ছোট ছবি দিন।" };
     const out = (await res.json().catch(() => null)) as Result | null;
     if (!out) return { error: "সংযোগ হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।", retry: true };
     return out;
