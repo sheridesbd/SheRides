@@ -9,6 +9,7 @@ const PAGES = [
   { href: "/about", label: "About" },
   { href: "/privacy", label: "Privacy Policy" },
   { href: "/contact", label: "Contact" },
+  { href: "/admin-login", label: "Staff login" },
 ] as const;
 
 export const infoLinkClass =

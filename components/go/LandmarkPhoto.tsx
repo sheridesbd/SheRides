@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { goErrorMessage } from "@/lib/go";
-import { compressImage } from "@/lib/storage";
+import { prepareUpload } from "@/lib/image-policy";
 import { createClient } from "@/lib/supabase/client";
 
 const BUCKET = "ride-landmarks";
@@ -48,7 +48,7 @@ export function LandmarkPhoto({ rideId, myId, isPassenger, path, sentAt, active,
     if (!supabase) return setError("SheRides could not connect. Please try again.");
     setBusy(true);
     try {
-      const blob = await compressImage(file, 1280, 0.8);
+      const blob = await prepareUpload(file, "photo");
       const ext = blob.type === "image/png" ? "png" : "jpg";
       const name = `${myId}/${rideId}/landmark-${Date.now()}.${ext}`;
       const upload = await supabase.storage.from(BUCKET).upload(name, blob, { contentType: blob.type, upsert: false });
