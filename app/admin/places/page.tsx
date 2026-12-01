@@ -1,10 +1,10 @@
 import { PlacesManager } from "@/components/admin/PlacesManager";
-import { requireStaff } from "@/lib/supabase/require-admin";
+import { requirePermission } from "@/lib/supabase/require-admin";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminPlacesPage() {
-  const { supabase } = await requireStaff();
+  const { supabase } = await requirePermission("places");
   const { data, error } = await supabase
     .from("go_places")
     .select("id, name, area, lat, lng, created_at")

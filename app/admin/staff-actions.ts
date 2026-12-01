@@ -127,3 +127,24 @@ export async function setStaffPin(userId: string, slugInput: string) {
   revalidatePath("/admin/users");
   return { ok: `Short link: ${SITE_URL}/rs/${slug}  ·  PIN: ${pin}  (PIN টা লিখে রাখুন, আর দেখানো হবে না)`, link: `${SITE_URL}/rs/${slug}` };
 }
+
+/** Main admin sets what a moderator may do. Saved server-side; the database also enforces places. */
+export async function setModeratorPermissions(userId: string, input: { review: boolean; rides: boolean; places: boolean }) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(userId))) return { error: "Invalid request." };
+  const { user } = await requireAdmin();
+  const admin = createAdminClient();
+  if (!admin) return { error: "Server key is missing (SUPABASE_SERVICE_ROLE_KEY)." };
+  const { data: target } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
+  if (target?.role !== "moderator") return { error: "Permissions apply to moderators only." };
+  const { error } = await admin.from("staff_permissions").upsert({
+    user_id: userId,
+    can_review: input.review === true,
+    can_rides: input.rides === true,
+    can_places: input.places === true,
+    updated_at: new Date().toISOString(),
+    updated_by: user.id,
+  });
+  if (error) return { error: /staff_permissions/.test(error.message) ? "Run the latest database update first (staff_permissions)." : error.message };
+  revalidatePath("/admin/users");
+  return { ok: "Permissions saved." };
+}

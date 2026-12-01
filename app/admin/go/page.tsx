@@ -15,7 +15,7 @@ const DOC_LABEL: Record<(typeof DOC_FIELDS)[number], string> = {
 };
 
 export default async function AdminGoPage() {
-  const { supabase } = await requireStaff();
+  const { supabase, permissions } = await requireStaff();
 
   const [{ data: appRows, error: appError }, { data: rideRows, error: rideError }, queueResult, captainResult] = await Promise.all([
     supabase
@@ -37,7 +37,8 @@ export default async function AdminGoPage() {
   ]);
 
   // Sign every private document link in ONE storage call (was one network call per photo).
-  const rowsList = (appRows ?? []) as Record<string, unknown>[];
+  // Without the "review" permission a moderator never receives applications or their private documents.
+  const rowsList = (permissions.review ? (appRows ?? []) : []) as Record<string, unknown>[];
   const allPaths = rowsList.flatMap((row) => DOC_FIELDS.map((field) => row[field] as string | null).filter((v): v is string => Boolean(v)));
   const signedMap = new Map<string, string>();
   if (allPaths.length) {
@@ -78,13 +79,13 @@ export default async function AdminGoPage() {
     })
   );
 
-  const rides = (rideRows ?? []).map((row: Record<string, unknown>) => {
+  const rides = (permissions.rides ? (rideRows ?? []) : []).map((row: Record<string, unknown>) => {
     const one = (v: unknown) => (Array.isArray(v) ? v[0] : v) as { full_name: string } | null;
     return { ...row, passenger: one(row.passenger), rider: one(row.rider) } as AdminGoRide;
   });
 
   const setupMissing = Boolean(appError || rideError);
-  const members = await loadWaitingMembers();
+  const members = permissions.review ? await loadWaitingMembers() : [];
 
   return (
     <div>
@@ -98,10 +99,10 @@ export default async function AdminGoPage() {
           applications={applications}
           members={members}
           rides={rides}
-          queue={(queueResult.data ?? []).map((ride) => ({
+          queue={(permissions.rides ? (queueResult.data ?? []) : []).map((ride) => ({
             ...ride, passenger: (Array.isArray(ride.passenger) ? ride.passenger[0] : ride.passenger)?.full_name,
           }))}
-          captains={captainResult.data ?? []}
+          captains={permissions.rides ? (captainResult.data ?? []) : []}
           assignmentError={queueResult.error?.message ?? captainResult.error?.message ?? null}
         />
       )}
