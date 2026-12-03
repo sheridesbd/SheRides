@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { resetMemberPassword } from "@/app/admin/actions";
 
-export function ResetPasswordControls({ userId }: { userId: string }) {
-  const [open, setOpen] = useState(false);
+export function ResetPasswordControls({ userId, startOpen = false }: { userId: string; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
