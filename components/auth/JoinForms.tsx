@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { bikeBrandNames, bikeBrands, type BikeBrand } from "@/lib/bikes";
 import { normalizeChassis } from "@/lib/go-application";
@@ -96,6 +97,7 @@ export function PassengerJoin() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <h1 className="text-2xl font-bold">Take a Ride</h1>
+      <Link href="/?flow=login" className="text-sm font-semibold text-[#7044f5]">আগে থেকে account আছে? Login করুন</Link>
       <p className="text-sm text-[#5e5276]">SheRides শুধু মেয়েদের জন্য। নাম, মোবাইল নম্বর আর একটা selfie দিন। অ্যাডমিন দেখে অনুমোদন দিলে ride book করতে পারবেন।</p>
       <input className={field} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" placeholder="আপনার নাম" aria-label="Your name" />
       <input className={field} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="মোবাইল নম্বর (01XXXXXXXXX)" aria-label="Mobile number" />
@@ -163,6 +165,7 @@ export function RiderJoin() {
     <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Become a Partner</h1>
+        <Link href="/?flow=login" className="text-sm font-semibold text-[#7044f5]">আগে থেকে account আছে? Login করুন</Link>
         <p className="text-sm text-[#5e5276]">সব তথ্য একবারেই দিন। অ্যাডমিন হাতে দেখে অনুমোদন দেবেন। আপনার ডকুমেন্ট শুধু অ্যাডমিন দেখতে পাবে।</p>
       </div>
       <Group title="১. আপনার পরিচয়">
