@@ -6,6 +6,29 @@ import { requirePermission } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
 
+type AdminClient = NonNullable<ReturnType<typeof createAdminClient>>;
+
+/** Sets verified = true and reads it back, so a database rule that silently undoes it shows an error instead of nothing. */
+async function approveProfile(admin: AdminClient, userId: string): Promise<string | null> {
+  const { data, error } = await admin.from("profiles").update({ verified: true }).eq("id", userId).select("verified").maybeSingle();
+  if (error) return error.message;
+  if (!data?.verified) return "Approval was blocked by the database. Run the latest SheRides database update (fix_server_member_approval).";
+  return null;
+}
+
+/** Selfie link for one approved passenger (signed for 10 minutes, loaded only when staff open her). */
+export async function passengerSelfie(userId: string): Promise<{ url: string | null; error?: string }> {
+  if (!UUID.test(userId)) return { url: null, error: "Invalid request." };
+  await requirePermission("review");
+  const admin = createAdminClient();
+  if (!admin) return { url: null };
+  const { data } = await admin.auth.admin.getUserById(userId);
+  const path = data.user?.user_metadata?.selfie_path as string | undefined;
+  if (!path) return { url: null };
+  const { data: signed } = await admin.storage.from("verifications").createSignedUrl(path, 600);
+  return { url: signed?.signedUrl ?? null };
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES = new Set(["approved", "rejected", "suspended", "pending"]);
 
@@ -28,7 +51,10 @@ export async function reviewGoApplication(applicationId: string, status: string,
     if (status === "approved") {
       const admin = createAdminClient();
       const { data: app } = await session.from("go_applications").select("user_id").eq("id", applicationId).maybeSingle();
-      if (admin && app?.user_id) await admin.from("profiles").update({ verified: true }).eq("id", app.user_id);
+      if (admin && app?.user_id) {
+        const blocked = await approveProfile(admin, app.user_id);
+        if (blocked) return { error: blocked };
+      }
     }
     revalidatePath("/admin/go");
     revalidatePath("/admin");
@@ -51,8 +77,8 @@ export async function reviewMember(userId: string, status: "approved" | "rejecte
     const { data: target } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
     if (!target || target.role === "admin" || target.role === "moderator") return { error: "Invalid request." };
     if (status === "approved") {
-      const { error } = await admin.from("profiles").update({ verified: true }).eq("id", userId);
-      if (error) return { error: error.message };
+      const blocked = await approveProfile(admin, userId);
+      if (blocked) return { error: blocked };
     }
     await admin.rpc("notify_member", {
       target_user_id: userId,

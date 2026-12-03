@@ -1,4 +1,4 @@
-import { GoAdminBoard, type AdminGoApplication, type AdminGoRide, type AdminWaitingMember } from "@/components/admin/GoAdminBoard";
+import { GoAdminBoard, type AdminGoApplication, type AdminGoRide, type AdminPassenger, type AdminWaitingMember } from "@/components/admin/GoAdminBoard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaff } from "@/lib/supabase/require-admin";
 
@@ -29,7 +29,7 @@ export default async function AdminGoPage() {
     supabase
       .from("go_rides")
       .select(
-        "id, rider_id, kind, status, pickup_text, drop_text, fare, completed_at, scheduled_at, created_at, rider_rating, rider_feedback, passenger_rating, passenger_feedback, passenger:profiles!go_rides_passenger_id_fkey(full_name), rider:profiles!go_rides_rider_id_fkey(full_name)"
+        "id, rider_id, passenger_id, kind, status, pickup_text, drop_text, fare, completed_at, scheduled_at, created_at, rider_rating, rider_feedback, passenger_rating, passenger_feedback, passenger:profiles!go_rides_passenger_id_fkey(full_name), rider:profiles!go_rides_rider_id_fkey(full_name)"
       )
       .order("created_at", { ascending: false })
       .limit(300),
@@ -88,7 +88,9 @@ export default async function AdminGoPage() {
   });
 
   const setupMissing = Boolean(appError || rideError);
-  const members = permissions.review ? await loadWaitingMembers() : [];
+  const [members, passengers] = permissions.review
+    ? await Promise.all([loadWaitingMembers(), loadPassengers(applications)])
+    : [[], []];
 
   return (
     <div>
@@ -101,6 +103,7 @@ export default async function AdminGoPage() {
         <GoAdminBoard
           applications={applications}
           members={members}
+          passengers={passengers}
           rides={rides}
           queue={(permissions.rides ? (queueResult.data ?? []) : []).map((ride) => ({
             ...ride, passenger: (Array.isArray(ride.passenger) ? ride.passenger[0] : ride.passenger)?.full_name,
@@ -154,5 +157,28 @@ async function loadWaitingMembers(): Promise<AdminWaitingMember[]> {
     phone: phoneOf.get(row.id as string) ?? (extras[i].claimed ? `${extras[i].claimed} ⚠ এই নম্বর আগে থেকে অন্য account-এ আছে, মিলিয়ে দেখুন` : null),
     created_at: row.created_at as string,
     selfie: extras[i].selfie,
+  }));
+}
+
+/** Approved members who are not captains: the passenger list staff can open for details. */
+async function loadPassengers(applications: AdminGoApplication[]): Promise<AdminPassenger[]> {
+  const admin = createAdminClient();
+  if (!admin) return [];
+  const { data: rows } = await admin
+    .from("profiles")
+    .select("id, full_name, created_at, role")
+    .eq("verified", true)
+    .order("created_at", { ascending: false })
+    .limit(500);
+  const captains = new Set(applications.filter((a) => a.role === "rider" && a.status !== "rejected").map((a) => a.user_id));
+  const list = (rows ?? []).filter((row) => row.role !== "admin" && row.role !== "moderator" && !captains.has(row.id as string));
+  if (!list.length) return [];
+  const { data: phones } = await admin.from("member_phones").select("user_id, phone").in("user_id", list.map((row) => row.id as string));
+  const phoneOf = new Map((phones ?? []).map((row) => [row.user_id as string, row.phone as string]));
+  return list.map((row) => ({
+    id: row.id as string,
+    full_name: (row.full_name as string) || "Passenger",
+    phone: phoneOf.get(row.id as string) ?? null,
+    created_at: row.created_at as string,
   }));
 }
