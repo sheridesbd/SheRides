@@ -368,3 +368,12 @@
 .maplibregl-map { position: relative; overflow: hidden; }
 .maplibregl-canvas { position: absolute; left: 0; top: 0; }
 .leaflet-control-attribution { font-size: 10px !important; background: #ffffffcc !important; border-radius: 8px 0 0 0; }
+
+/* ---------- Admin on phones: thumb-sized buttons, no iOS zoom, clear of the home bar ---------- */
+@media (max-width: 767px) {
+  .admin-main { padding: 16px 12px calc(120px + env(safe-area-inset-bottom)); }
+  .admin-tabs { bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .admin-app :is(input, select, textarea) { font-size: 16px; }
+  .admin-app article button[class*="h-11"] { height: 3.25rem; font-size: 1rem; }
+  .admin-app [role="tablist"] button { height: 2.75rem; }
+}
