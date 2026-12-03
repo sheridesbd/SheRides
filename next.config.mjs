@@ -58,7 +58,7 @@ const nextConfig = {
       { source: "/signup", has: [{ type: "query", key: "captain", value: "1" }], destination: "/?flow=partner&step=signup", permanent: false },
       { source: "/signup", destination: "/?flow=ride&step=signup", permanent: false },
       { source: "/login", has: [{ type: "query", key: "next", value: "/go/apply\\?role=rider" }], destination: "/?flow=partner", permanent: false },
-      { source: "/login", destination: "/?flow=ride", permanent: false },
+      { source: "/login", destination: "/?flow=login", permanent: false },
       { source: "/go/apply", has: [{ type: "query", key: "role", value: "rider" }], destination: "/?flow=partner&step=apply", permanent: false },
       { source: "/go/apply", destination: "/?flow=ride&step=apply", permanent: false },
       { source: "/go/ride/:id", destination: "/?flow=ride&trip=:id", permanent: false },
