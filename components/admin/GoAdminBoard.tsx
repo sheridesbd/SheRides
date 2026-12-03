@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, deleteApplicationDocument, memberLogin, memberLoginLink, passengerSelfie, reviewGoApplication, reviewMember } from "@/app/admin/go/actions";
+import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, closeResetRequest, deleteApplicationDocument, memberLogin, memberLoginLink, passengerSelfie, reviewGoApplication, reviewMember } from "@/app/admin/go/actions";
 import type { MemberLogin } from "@/app/admin/go/actions";
 import { ResetPasswordControls } from "@/components/admin/ResetPasswordControls";
 import { Icon } from "@/components/ui/Icon";
@@ -27,6 +27,8 @@ export type AdminGoApplication = {
   profile: { full_name: string; username: string; avatar_url: string | null } | null;
   docs: { label: string; url: string; field: string }[];
 };
+
+export type AdminResetRequest = { id: string; user_id: string; phone: string; created_at: string; full_name: string };
 
 export type AdminPassenger = { id: string; full_name: string; phone: string | null; created_at: string };
 
@@ -375,7 +377,7 @@ function LoginCard({ userId, canResetPassword }: { userId: string; canResetPassw
   }, [userId]);
   const mobile = showMobile(login?.mobile ?? null);
   const how =
-    login?.method === "mobile" ? "Stays signed in on her phone (mobile number account)" : login?.method === "email" ? "Email + password" : "Cannot sign in (duplicate sign-up)";
+    login?.method === "mobile" ? "Mobile number + password" : login?.method === "email" ? "Email + password" : "Cannot sign in (duplicate sign-up)";
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#1f1f24] p-4" aria-label="Sign-in and password">
       <h3 className="font-semibold">Sign-in &amp; password</h3>
@@ -417,7 +419,7 @@ function LoginCard({ userId, canResetPassword }: { userId: string; canResetPassw
           {canResetPassword && login.method !== "none" && (
             <div className="flex flex-col gap-2 border-t border-white/10 pt-3">
               <p className="text-sm text-white/70">
-                Password: hidden for safety, nobody can see it. Members never type a password in the app, so if she cannot get in, use the login link above. Change it only if she signs in with email.
+                Password: hidden for safety, nobody can see it. She can set her own inside the app (আমার password). If she forgot it, she taps &quot;Password ভুলে গেছি&quot; and her request appears in Pending, or send the login link above now. You can also set one here and tell her.
               </p>
               <div className="flex justify-end">
                 <ResetPasswordControls userId={userId} startOpen />
@@ -427,6 +429,37 @@ function LoginCard({ userId, canResetPassword }: { userId: string; canResetPassw
         </>
       )}
     </section>
+  );
+}
+
+/** "Password ভুলে গেছি" request: send her a one-time login link, then mark it done. */
+function ResetCard({ request, canSendLink }: { request: AdminResetRequest; canSendLink: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const mobile = showMobile(request.phone);
+  async function done() {
+    setBusy(true);
+    const result = await closeResetRequest(request.id);
+    setBusy(false);
+    if (result.error) setError(result.error);
+    else router.refresh();
+  }
+  return (
+    <article className="flex flex-col gap-3 rounded-2xl border border-[#3ddc84] bg-[#1f1f24] p-4 text-[#e4e1e9]">
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="truncate text-lg font-bold">{request.full_name}</h3>
+          <p className="text-sm text-white/60">{mobile} · Password ভুলে গেছে</p>
+        </div>
+        <span className="shrink-0 text-xs text-white/50">{when(request.created_at)}</span>
+      </div>
+      {canSendLink ? <LoginLink userId={request.user_id} mobile={mobile} /> : <p className="text-sm text-white/70">Main admin login link পাঠাবেন।</p>}
+      {error && <p className="text-sm text-[#ffb4ab]" role="alert">{error}</p>}
+      <button type="button" disabled={busy} onClick={() => void done()} className="h-11 self-start rounded-full border border-white/15 px-4 text-sm font-semibold disabled:opacity-50">
+        {busy ? "Saving…" : "Done — link sent"}
+      </button>
+    </article>
   );
 }
 
@@ -614,6 +647,7 @@ export function GoAdminBoard({
   applications,
   members,
   passengers = [],
+  resets = [],
   rides,
   queue,
   captains,
@@ -623,6 +657,7 @@ export function GoAdminBoard({
   applications: AdminGoApplication[];
   members: AdminWaitingMember[];
   passengers?: AdminPassenger[];
+  resets?: AdminResetRequest[];
   rides: AdminGoRide[];
   queue: QueuedRide[];
   captains: ApprovedCaptain[];
@@ -653,7 +688,7 @@ export function GoAdminBoard({
   const rideCount = queue.length + live.length;
 
   const tabs: { id: Tab; label: string; n: number }[] = [
-    { id: "pending", label: "Pending", n: pending.length + members.length },
+    { id: "pending", label: "Pending", n: pending.length + members.length + resets.length },
     { id: "riders", label: "Riders", n: team.length },
     { id: "passengers", label: "Passengers", n: passengers.length },
     { id: "rides", label: "Rides", n: rideCount },
@@ -680,8 +715,9 @@ export function GoAdminBoard({
       </div>
 
       {tab === "pending" &&
-        (pending.length + members.length ? (
+        (pending.length + members.length + resets.length ? (
           <>
+            {resets.map((r) => <ResetCard key={r.id} request={r} canSendLink={canResetPassword} />)}
             {pending.map((app) => <PendingCard key={app.id} app={app} />)}
             {members.map((member) => <MemberCard key={member.id} member={member} />)}
           </>
