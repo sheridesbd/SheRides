@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, deleteApplicationDocument, reviewGoApplication, reviewMember } from "@/app/admin/go/actions";
+import { useEffect, useState } from "react";
+import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, deleteApplicationDocument, passengerSelfie, reviewGoApplication, reviewMember } from "@/app/admin/go/actions";
 import { ResetPasswordControls } from "@/components/admin/ResetPasswordControls";
 import { Icon } from "@/components/ui/Icon";
 import { KIND_LABEL, RIDE_STATUS_LABEL, formatTaka, type GoRideKind, type GoRideStatus } from "@/lib/go";
@@ -27,11 +27,14 @@ export type AdminGoApplication = {
   docs: { label: string; url: string; field: string }[];
 };
 
+export type AdminPassenger = { id: string; full_name: string; phone: string | null; created_at: string };
+
 export type AdminWaitingMember = { id: string; full_name: string; phone: string | null; created_at: string; selfie: string | null };
 
 export type AdminGoRide = {
   id: string;
   rider_id: string | null;
+  passenger_id?: string | null;
   completed_at: string | null;
   kind: GoRideKind;
   status: GoRideStatus;
@@ -48,7 +51,7 @@ export type AdminGoRide = {
   rider: { full_name: string } | null;
 };
 
-type Tab = "pending" | "riders" | "rides";
+type Tab = "pending" | "riders" | "passengers" | "rides";
 
 const CHIP: Record<string, string> = {
   pending: "bg-amber-500/15 text-amber-500",
@@ -366,6 +369,63 @@ function RiderDetail({ app, rides, onBack, canResetPassword }: { app: AdminGoApp
   );
 }
 
+/** One passenger: selfie, phone, join date and her rides. */
+function PassengerDetail({ passenger, rides, onBack }: { passenger: AdminPassenger; rides: AdminGoRide[]; onBack: () => void }) {
+  const [selfie, setSelfie] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void passengerSelfie(passenger.id).then((r) => live && setSelfie(r.url));
+    return () => {
+      live = false;
+    };
+  }, [passenger.id]);
+  const done = rides.filter((r) => r.status === "completed");
+  return (
+    <div className="flex flex-col gap-4 text-[#e4e1e9]">
+      <button type="button" onClick={onBack} className="flex items-center gap-1 self-start text-sm font-semibold text-[#ddb7ff]">
+        <Icon name="arrow_back" size={18} /> All passengers
+      </button>
+      <div className="flex items-center gap-3">
+        <div className="w-24 shrink-0">
+          {selfie === undefined ? (
+            <span className="flex aspect-[4/5] w-full animate-pulse rounded-xl bg-white/10" />
+          ) : (
+            <Photo doc={selfie ? { label: "Selfie", url: selfie } : undefined} label="Selfie" />
+          )}
+        </div>
+        <div>
+          <h2 className="text-xl font-bold">{passenger.full_name}</h2>
+          <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${CHIP.approved}`}>Approved passenger</span>
+        </div>
+      </div>
+      <section className="rounded-2xl border border-white/10 bg-[#1f1f24] p-4">
+        <Info label="Mobile" value={passenger.phone} mono />
+        <Info label="Rides done" value={`${done.length} · ${formatTaka(done.reduce((s, r) => s + r.fare, 0))}`} />
+        <Info label="Joined" value={new Date(passenger.created_at).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })} />
+      </section>
+      {rides.length > 0 && (
+        <section className="rounded-2xl border border-white/10 bg-[#1f1f24] p-4">
+          <h3 className="mb-2 font-semibold">Recent rides</h3>
+          <ul className="flex flex-col gap-2">
+            {rides.slice(0, 10).map((ride) => (
+              <li key={ride.id} className="border-t border-white/5 pt-2 text-sm">
+                <p className="flex justify-between gap-3">
+                  <span className="truncate">{ride.pickup_text}{ride.drop_text ? ` → ${ride.drop_text}` : ""}</span>
+                  <span className="shrink-0">{formatTaka(ride.fare)}</span>
+                </p>
+                <p className="text-white/50">
+                  {new Date(ride.created_at).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })} · {RIDE_STATUS_LABEL[ride.status]}
+                  {ride.rider?.full_name ? ` · ${ride.rider.full_name}` : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
 type QueuedRide = { id: string; pickup_text: string; drop_text: string | null; scheduled_at: string | null; passenger?: string; kind?: string; fare?: number | null; hire_hours?: number | null };
 type ApprovedCaptain = { user_id: string; full_name: string };
 
@@ -430,6 +490,7 @@ function RideAssignment({ ride, captains }: { ride: QueuedRide; captains: Approv
 export function GoAdminBoard({
   applications,
   members,
+  passengers = [],
   rides,
   queue,
   captains,
@@ -438,6 +499,7 @@ export function GoAdminBoard({
 }: {
   applications: AdminGoApplication[];
   members: AdminWaitingMember[];
+  passengers?: AdminPassenger[];
   rides: AdminGoRide[];
   queue: QueuedRide[];
   captains: ApprovedCaptain[];
@@ -463,17 +525,20 @@ export function GoAdminBoard({
   const q = query.trim().toLowerCase();
   const shownTeam = team.filter((a) => !q || [a.full_name, a.bike_plate, a.license_number].some((v) => v?.toLowerCase().includes(q)));
   const opened = openId ? team.find((a) => a.id === openId) : undefined;
+  const shownPassengers = passengers.filter((p) => !q || [p.full_name, p.phone].some((v) => v?.toLowerCase().includes(q)));
+  const openedPassenger = tab === "passengers" && openId ? passengers.find((p) => p.id === openId) : undefined;
   const rideCount = queue.length + live.length;
 
   const tabs: { id: Tab; label: string; n: number }[] = [
     { id: "pending", label: "Pending", n: pending.length + members.length },
     { id: "riders", label: "Riders", n: team.length },
+    { id: "passengers", label: "Passengers", n: passengers.length },
     { id: "rides", label: "Rides", n: rideCount },
   ];
 
   return (
     <div className="flex flex-col gap-5">
-      <div role="tablist" aria-label="Admin sections" className="grid grid-cols-3 gap-1 rounded-full border border-white/10 bg-[#1f1f24] p-1">
+      <div role="tablist" aria-label="Admin sections" className="grid grid-cols-2 gap-1 rounded-3xl sm:grid-cols-4 sm:rounded-full border border-white/10 bg-[#1f1f24] p-1">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -539,6 +604,43 @@ export function GoAdminBoard({
                 );
               })}
               {!shownTeam.length && <li className="p-8 text-center text-sm text-white/60">{q ? "No rider matches." : "No approved riders yet."}</li>}
+            </ul>
+          </>
+        ))}
+
+      {tab === "passengers" &&
+        (openedPassenger ? (
+          <PassengerDetail
+            passenger={openedPassenger}
+            rides={rides.filter((r) => r.passenger_id === openedPassenger.id)}
+            onBack={() => setOpenId(null)}
+          />
+        ) : (
+          <>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search name or mobile"
+              aria-label="Search passengers"
+              className="h-12 w-full rounded-full border border-white/10 bg-[#1f1f24] px-5 text-sm"
+            />
+            <ul className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#1f1f24]">
+              {shownPassengers.map((p) => (
+                <li key={p.id} className="border-b border-white/5 last:border-0">
+                  <button type="button" onClick={() => setOpenId(p.id)} className="flex w-full items-center gap-3 p-3 text-left">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10">
+                      <Icon name="person" size={20} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{p.full_name}</span>
+                      <span className="block truncate text-xs text-white/55">{p.phone ?? "No mobile"}</span>
+                    </span>
+                    <Icon name="chevron_right" className="text-white/40" />
+                  </button>
+                </li>
+              ))}
+              {!shownPassengers.length && <li className="p-8 text-center text-sm text-white/60">{q ? "No passenger matches." : "No approved passengers yet."}</li>}
             </ul>
           </>
         ))}
