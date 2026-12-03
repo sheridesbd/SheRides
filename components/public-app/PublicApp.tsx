@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { PassengerJoin, RiderJoin } from "@/components/auth/JoinForms";
+import { MemberGate } from "@/components/auth/MemberAccess";
 import { ApplyForm } from "@/components/go/ApplyForm";
 import { GoHub } from "@/components/go/GoHub";
 import { RideDetails } from "@/components/go/RideDetails";
@@ -82,7 +83,9 @@ export function PublicApp() {
       <div className={`public-panel ${approved && flow === "partner" && !step && !trip ? "public-panel-wide" : ""}`}>
         <Link className="public-back" href={back}><Icon name="arrow_back" size={18} /> Back</Link>
         {loading ? <p role="status">Loading…</p> : !user ? (
-          flow === "partner" ? <RiderJoin /> : <PassengerJoin />
+          <MemberGate key={flow} title={flow === "partner" ? "Become a Partner" : "Take a Ride"}>
+            {(phone) => (flow === "partner" ? <RiderJoin phone={phone} /> : <PassengerJoin phone={phone} />)}
+          </MemberGate>
         ) : !approved && flow === "partner" ? (
           step === "apply" ? <ApplyForm key="rider" role="rider" /> : <GoHub key={`partner:${params.get("submitted") ?? ""}`} flow="partner" />
         ) : !approved ? (
@@ -91,6 +94,7 @@ export function PublicApp() {
             <p className="my-4">অ্যাডমিন অনুমোদনের অপেক্ষায় আছে। অনুমোদন হলে আপনি এখান থেকেই ride book করতে পারবেন।</p>
             <button className="public-action public-mint" type="button" onClick={() => void refreshUser()}>Check approval status</button>
             <button className="public-back ml-2" type="button" onClick={() => void signOut()}>Sign out</button>
+            <p className="mt-4 text-sm">এই নম্বরে আগে থেকেই approved account আছে? <button type="button" className="font-semibold text-[#7044f5]" onClick={() => void signOut().then(() => window.location.replace(`/?flow=${flow}`))}>নম্বর দিয়ে আবার ঢুকুন</button></p>
           </section>
         ) : validTrip ? <RideDetails key={trip} id={trip} /> : step === "apply" ? (
           <ApplyForm key={flow} role={flow === "partner" ? "rider" : "passenger"} />
