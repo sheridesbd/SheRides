@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, deleteApplicationDocument, memberLogin, passengerSelfie, reviewGoApplication, reviewMember } from "@/app/admin/go/actions";
+import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, deleteApplicationDocument, memberLogin, memberLoginLink, passengerSelfie, reviewGoApplication, reviewMember } from "@/app/admin/go/actions";
 import type { MemberLogin } from "@/app/admin/go/actions";
 import { ResetPasswordControls } from "@/components/admin/ResetPasswordControls";
 import { Icon } from "@/components/ui/Icon";
@@ -309,6 +309,53 @@ function MemberCard({ member }: { member: AdminWaitingMember }) {
 const showMobile = (p: string | null) => (p ? (p.startsWith("880") ? `0${p.slice(3)}` : p) : null);
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-BD", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short" }) : "Never");
 
+/** Main admin: one-time link that puts her back into this account on her phone. */
+function LoginLink({ userId, mobile }: { userId: string; mobile: string | null }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  async function make() {
+    setBusy(true);
+    setError(null);
+    setCopied(false);
+    const result = await memberLoginLink(userId);
+    setBusy(false);
+    if (result.url) setUrl(result.url);
+    else setError(result.error ?? "Could not make the link.");
+  }
+  const message = url ? `SheRides: এই link-এ tap করুন, আপনার account-এ ঢুকে যাবেন (১ ঘণ্টা, একবারই কাজ করবে):\n${url}` : "";
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-[#3ddc84] p-3">
+      <p className="text-sm font-semibold">Can&apos;t get in? Send her a login link</p>
+      <p className="text-sm text-white/70">For a new phone, a cleared app, or if she signed up again by mistake. She taps it once and is back in this account. Works for 1 hour, one time only.</p>
+      {error && <p className="text-sm text-[#ffb4ab]" role="alert">{error}</p>}
+      {!url ? (
+        <button type="button" disabled={busy} onClick={() => void make()} className="h-12 self-start rounded-full bg-gradient-to-br from-[#A855F7] to-[#6366F1] px-5 text-sm font-semibold text-white disabled:opacity-50">
+          {busy ? "Making link…" : "Make login link"}
+        </button>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {mobile && (
+            <a href={`https://wa.me/88${mobile}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center gap-1 rounded-full bg-gradient-to-br from-[#A855F7] to-[#6366F1] px-5 text-sm font-semibold text-white">
+              <Icon name="send" size={18} /> Send on WhatsApp
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(message).then(() => setCopied(true));
+            }}
+            className="inline-flex h-12 items-center gap-1 rounded-full border border-white/15 px-5 text-sm font-semibold"
+          >
+            <Icon name="content_copy" size={18} /> {copied ? "Copied" : "Copy link"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** How she signs in, when she last did, other accounts that look like her, and (main admin) a password reset. */
 function LoginCard({ userId, canResetPassword }: { userId: string; canResetPassword: boolean }) {
   const [login, setLogin] = useState<MemberLogin | null>(null);
@@ -328,7 +375,7 @@ function LoginCard({ userId, canResetPassword }: { userId: string; canResetPassw
   }, [userId]);
   const mobile = showMobile(login?.mobile ?? null);
   const how =
-    login?.method === "mobile" ? "Mobile number + password" : login?.method === "email" ? "Email + password" : "Cannot sign in (duplicate sign-up)";
+    login?.method === "mobile" ? "Stays signed in on her phone (mobile number account)" : login?.method === "email" ? "Email + password" : "Cannot sign in (duplicate sign-up)";
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#1f1f24] p-4" aria-label="Sign-in and password">
       <h3 className="font-semibold">Sign-in &amp; password</h3>
@@ -366,10 +413,11 @@ function LoginCard({ userId, canResetPassword }: { userId: string; canResetPassw
               <p className="mt-1">Keep only one. Approve one account and reject the other with a reason.</p>
             </div>
           )}
+          {canResetPassword && login.method !== "none" && <LoginLink userId={userId} mobile={mobile} />}
           {canResetPassword && login.method !== "none" && (
             <div className="flex flex-col gap-2 border-t border-white/10 pt-3">
               <p className="text-sm text-white/70">
-                Her current password is hidden for safety — nobody, not even admin, can see it. To change it, type a new password below and tap Confirm reset, then tell her: sign in with {login.method === "email" ? "her email" : `mobile ${mobile ?? ""}`} and the new password.
+                Password: hidden for safety, nobody can see it. Members never type a password in the app, so if she cannot get in, use the login link above. Change it only if she signs in with email.
               </p>
               <div className="flex justify-end">
                 <ResetPasswordControls userId={userId} startOpen />
