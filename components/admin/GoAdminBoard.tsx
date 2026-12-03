@@ -346,7 +346,7 @@ function LoginCard({ userId, canResetPassword }: { userId: string; canResetPassw
           {mobile && (
             <div className="flex flex-wrap gap-2">
               <a href={`tel:${mobile}`} className="inline-flex h-11 items-center gap-1 rounded-full border border-white/15 px-4 text-sm font-semibold">
-                <Icon name="call" size={18} /> Call
+                <Icon name="mobile" size={18} /> Call
               </a>
               <a href={`https://wa.me/88${mobile}`} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-1 rounded-full border border-white/15 px-4 text-sm font-semibold">
                 <Icon name="chat" size={18} /> WhatsApp
@@ -369,10 +369,10 @@ function LoginCard({ userId, canResetPassword }: { userId: string; canResetPassw
           {canResetPassword && login.method !== "none" && (
             <div className="flex flex-col gap-2 border-t border-white/10 pt-3">
               <p className="text-sm text-white/70">
-                Forgot her password? Set a new one, then tell her: sign in with {login.method === "email" ? "her email" : `mobile ${mobile ?? ""}`} and the new password.
+                Her current password is hidden for safety — nobody, not even admin, can see it. To change it, type a new password below and tap Confirm reset, then tell her: sign in with {login.method === "email" ? "her email" : `mobile ${mobile ?? ""}`} and the new password.
               </p>
               <div className="flex justify-end">
-                <ResetPasswordControls userId={userId} />
+                <ResetPasswordControls userId={userId} startOpen />
               </div>
             </div>
           )}
