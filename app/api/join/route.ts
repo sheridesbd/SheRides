@@ -37,8 +37,8 @@ function fileOf(form: FormData, key: string, allowed: Set<string>, label: string
  * Public sign-up, one step. No sign-in and no recovery screen.
  * - kind=passenger: name + mobile + selfie. Waits in the admin member queue.
  * - kind=rider: the whole rider application at once. Waits in the admin applications list.
- * A mobile number that already belongs to someone is never attached to that account and never creates a duplicate
- * login: the submission is saved as a separate review-only record and flagged for the admin.
+ * A mobile number that already belongs to someone is refused (409): she signs in to that account instead,
+ * so one number never becomes two accounts.
  */
 export async function POST(request: Request) {
   const admin = createAdminClient();
@@ -90,6 +90,10 @@ export async function POST(request: Request) {
   const { data: owner, error: lookupError } = await admin.from("member_phones").select("user_id").eq("phone", phone).maybeSingle();
   if (lookupError) return NextResponse.json({ error: "এখন জমা নেওয়া যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।", retry: true }, { status: 503 });
   const conflictOwner = (owner?.user_id as string | undefined) ?? null;
+  // One mobile number = one account (like Uber). She signs in with her password instead of applying again.
+  if (conflictOwner) {
+    return NextResponse.json({ error: "এই নম্বরে আগে থেকেই SheRides account আছে। পেছনে গিয়ে নম্বর দিন, তারপর password দিয়ে ঢুকুন।", exists: true }, { status: 409 });
+  }
 
   let conflictNote: string | null = null;
   if (conflictOwner) {
