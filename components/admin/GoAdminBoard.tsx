@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, deleteApplicationDocument, passengerSelfie, reviewGoApplication, reviewMember } from "@/app/admin/go/actions";
+import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, deleteApplicationDocument, memberLogin, passengerSelfie, reviewGoApplication, reviewMember } from "@/app/admin/go/actions";
+import type { MemberLogin } from "@/app/admin/go/actions";
 import { ResetPasswordControls } from "@/components/admin/ResetPasswordControls";
 import { Icon } from "@/components/ui/Icon";
 import { KIND_LABEL, RIDE_STATUS_LABEL, formatTaka, type GoRideKind, type GoRideStatus } from "@/lib/go";
@@ -217,6 +218,11 @@ function PendingCard({ app }: { app: AdminGoApplication }) {
         <AppPhoto app={app} name="NID front" label="NID" />
         <AppPhoto app={app} name="Licence" label="Licence" />
       </div>
+      {app.admin_notes?.startsWith("Phone conflict") && (
+        <p className="rounded-xl border border-[#ffb4ab] p-3 text-sm font-semibold text-[#ffb4ab]" role="alert">
+          ⚠ Duplicate? This mobile number already has a SheRides account. If it is the same woman, reject this one (reason: use your old account) — approving both leaves her stuck.
+        </p>
+      )}
       <p className="text-sm text-white/70">
         {bikeText(app)} · {app.bike_plate ?? "no plate"}
       </p>
@@ -300,6 +306,82 @@ function MemberCard({ member }: { member: AdminWaitingMember }) {
   );
 }
 
+const showMobile = (p: string | null) => (p ? (p.startsWith("880") ? `0${p.slice(3)}` : p) : null);
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-BD", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short" }) : "Never");
+
+/** How she signs in, when she last did, other accounts that look like her, and (main admin) a password reset. */
+function LoginCard({ userId, canResetPassword }: { userId: string; canResetPassword: boolean }) {
+  const [login, setLogin] = useState<MemberLogin | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setLogin(null);
+    setError(null);
+    void memberLogin(userId).then((r) => {
+      if (!live) return;
+      if (r.login) setLogin(r.login);
+      else setError(r.error ?? "Could not load sign-in details.");
+    });
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+  const mobile = showMobile(login?.mobile ?? null);
+  const how =
+    login?.method === "mobile" ? "Mobile number + password" : login?.method === "email" ? "Email + password" : "Cannot sign in (duplicate sign-up)";
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#1f1f24] p-4" aria-label="Sign-in and password">
+      <h3 className="font-semibold">Sign-in &amp; password</h3>
+      {error && <p className="text-sm text-[#ffb4ab]" role="alert">{error}</p>}
+      {!login && !error && <span className="h-24 animate-pulse rounded-xl bg-white/10" />}
+      {login && (
+        <>
+          <div>
+            <Info label="Signs in with" value={how} />
+            {login.method === "email" ? <Info label="Email" value={login.email} mono /> : <Info label="Mobile (login ID)" value={mobile} mono />}
+            {login.method === "email" && <Info label="Mobile" value={mobile} mono />}
+            <Info label="Last sign-in" value={when(login.lastSignIn)} />
+            <Info label="Account made" value={when(login.createdAt)} />
+          </div>
+          {mobile && (
+            <div className="flex flex-wrap gap-2">
+              <a href={`tel:${mobile}`} className="inline-flex h-11 items-center gap-1 rounded-full border border-white/15 px-4 text-sm font-semibold">
+                <Icon name="call" size={18} /> Call
+              </a>
+              <a href={`https://wa.me/88${mobile}`} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-1 rounded-full border border-white/15 px-4 text-sm font-semibold">
+                <Icon name="chat" size={18} /> WhatsApp
+              </a>
+            </div>
+          )}
+          {login.duplicates.length > 0 && (
+            <div className="rounded-xl border border-[#ffb4ab] p-3 text-sm text-[#ffb4ab]" role="alert">
+              <p className="font-semibold">⚠ Another account looks like the same woman (same NID or mobile)</p>
+              <ul className="mt-1">
+                {login.duplicates.map((d, i) => (
+                  <li key={i}>
+                    {d.name} · {showMobile(d.mobile) ?? "no mobile"} · {d.status}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1">Keep only one. Approve one account and reject the other with a reason.</p>
+            </div>
+          )}
+          {canResetPassword && login.method !== "none" && (
+            <div className="flex flex-col gap-2 border-t border-white/10 pt-3">
+              <p className="text-sm text-white/70">
+                Forgot her password? Set a new one, then tell her: sign in with {login.method === "email" ? "her email" : `mobile ${mobile ?? ""}`} and the new password.
+              </p>
+              <div className="flex justify-end">
+                <ResetPasswordControls userId={userId} />
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 function RiderDetail({ app, rides, onBack, canResetPassword }: { app: AdminGoApplication; rides: AdminGoRide[]; onBack: () => void; canResetPassword: boolean }) {
   const done = rides.filter((r) => r.status === "completed");
   const rated = done.filter((r) => r.rider_rating != null);
@@ -329,15 +411,7 @@ function RiderDetail({ app, rides, onBack, canResetPassword }: { app: AdminGoApp
         <Info label="Rides done" value={`${done.length}${average != null ? ` · ★${average.toFixed(1)}` : ""} · ${formatTaka(done.reduce((s, r) => s + r.fare, 0))}`} />
         <Info label="Joined" value={new Date(app.created_at).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })} />
       </section>
-      {canResetPassword && (
-        <section className="flex flex-col gap-2 rounded-2xl bg-white p-4 text-secondary">
-          <h3 className="font-semibold">Rider password</h3>
-          <p className="text-sm">Set a new password if she forgot hers. Tell her the new password in person or by phone.</p>
-          <div className="flex justify-end">
-            <ResetPasswordControls userId={app.user_id} />
-          </div>
-        </section>
-      )}
+      <LoginCard userId={app.user_id} canResetPassword={canResetPassword} />
       <div className="grid grid-cols-3 gap-2">
         <AppPhoto app={app} name="Selfie" label="Selfie" />
         <AppPhoto app={app} name="Licence" label="Licence" />
@@ -370,7 +444,7 @@ function RiderDetail({ app, rides, onBack, canResetPassword }: { app: AdminGoApp
 }
 
 /** One passenger: selfie, phone, join date and her rides. */
-function PassengerDetail({ passenger, rides, onBack }: { passenger: AdminPassenger; rides: AdminGoRide[]; onBack: () => void }) {
+function PassengerDetail({ passenger, rides, onBack, canResetPassword }: { passenger: AdminPassenger; rides: AdminGoRide[]; onBack: () => void; canResetPassword: boolean }) {
   const [selfie, setSelfie] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
@@ -403,6 +477,7 @@ function PassengerDetail({ passenger, rides, onBack }: { passenger: AdminPasseng
         <Info label="Rides done" value={`${done.length} · ${formatTaka(done.reduce((s, r) => s + r.fare, 0))}`} />
         <Info label="Joined" value={new Date(passenger.created_at).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })} />
       </section>
+      <LoginCard userId={passenger.id} canResetPassword={canResetPassword} />
       {rides.length > 0 && (
         <section className="rounded-2xl border border-white/10 bg-[#1f1f24] p-4">
           <h3 className="mb-2 font-semibold">Recent rides</h3>
@@ -614,6 +689,7 @@ export function GoAdminBoard({
             passenger={openedPassenger}
             rides={rides.filter((r) => r.passenger_id === openedPassenger.id)}
             onBack={() => setOpenId(null)}
+            canResetPassword={canResetPassword}
           />
         ) : (
           <>
