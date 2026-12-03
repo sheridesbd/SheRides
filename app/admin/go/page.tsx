@@ -1,4 +1,4 @@
-import { GoAdminBoard, type AdminGoApplication, type AdminGoRide, type AdminPassenger, type AdminWaitingMember } from "@/components/admin/GoAdminBoard";
+import { GoAdminBoard, type AdminGoApplication, type AdminGoRide, type AdminPassenger, type AdminResetRequest, type AdminWaitingMember } from "@/components/admin/GoAdminBoard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaff } from "@/lib/supabase/require-admin";
 
@@ -88,9 +88,9 @@ export default async function AdminGoPage() {
   });
 
   const setupMissing = Boolean(appError || rideError);
-  const [members, passengers] = permissions.review
-    ? await Promise.all([loadWaitingMembers(), loadPassengers(applications)])
-    : [[], []];
+  const [members, passengers, resets] = permissions.review
+    ? await Promise.all([loadWaitingMembers(), loadPassengers(applications), loadResetRequests()])
+    : [[], [], []];
 
   return (
     <div>
@@ -104,6 +104,7 @@ export default async function AdminGoPage() {
           applications={applications}
           members={members}
           passengers={passengers}
+          resets={resets}
           rides={rides}
           queue={(permissions.rides ? (queueResult.data ?? []) : []).map((ride) => ({
             ...ride, passenger: (Array.isArray(ride.passenger) ? ride.passenger[0] : ride.passenger)?.full_name,
@@ -180,5 +181,26 @@ async function loadPassengers(applications: AdminGoApplication[]): Promise<Admin
     full_name: (row.full_name as string) || "Passenger",
     phone: phoneOf.get(row.id as string) ?? null,
     created_at: row.created_at as string,
+  }));
+}
+
+/** Open "password ভুলে গেছি" requests from the mobile-number door. */
+async function loadResetRequests(): Promise<AdminResetRequest[]> {
+  const admin = createAdminClient();
+  if (!admin) return [];
+  const { data: rows, error } = await admin
+    .from("password_reset_requests")
+    .select("id, user_id, phone, created_at")
+    .is("handled_at", null)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error || !rows?.length) return [];
+  const { data: profiles } = await admin.from("profiles").select("id, full_name").in("id", rows.map((r) => r.user_id as string));
+  return rows.map((r) => ({
+    id: r.id as string,
+    user_id: r.user_id as string,
+    phone: r.phone as string,
+    created_at: r.created_at as string,
+    full_name: ((profiles ?? []).find((p) => p.id === r.user_id)?.full_name as string) || "Member",
   }));
 }

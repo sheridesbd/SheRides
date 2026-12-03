@@ -62,9 +62,9 @@ async function send(form: FormData): Promise<Result> {
 }
 
 /** Take a Ride: name, mobile, one selfie. Then she waits for admin approval. */
-export function PassengerJoin() {
+export function PassengerJoin({ phone: givenPhone = "" }: { phone?: string }) {
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(givenPhone);
   const [selfie, setSelfie] = useState<File | null>(null);
   const [declared, setDeclared] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -98,7 +98,7 @@ export function PassengerJoin() {
       <h1 className="text-2xl font-bold">Take a Ride</h1>
       <p className="text-sm text-[#5e5276]">SheRides শুধু মেয়েদের জন্য। নাম, মোবাইল নম্বর আর একটা selfie দিন। অ্যাডমিন দেখে অনুমোদন দিলে ride book করতে পারবেন।</p>
       <input className={field} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" placeholder="আপনার নাম" aria-label="Your name" />
-      <input className={field} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="মোবাইল নম্বর (01XXXXXXXXX)" aria-label="Mobile number" />
+      <input className={field} value={phone} onChange={(e) => setPhone(e.target.value)} readOnly={Boolean(givenPhone)} inputMode="tel" autoComplete="tel" placeholder="মোবাইল নম্বর (01XXXXXXXXX)" aria-label="Mobile number" />
       <PickFile label="Selfie" hint="শুধু অ্যাডমিন দেখবে, আপনি নারী কিনা নিশ্চিত হতে।" file={selfie} onPick={setSelfie} selfie />
       <label className="flex items-start gap-2 text-sm text-[#2f2347]">
         <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} className="mt-1 h-5 w-5 accent-[#6c5ce7]" />
@@ -111,8 +111,8 @@ export function PassengerJoin() {
 }
 
 /** Become a Partner: the whole rider application in one form. */
-export function RiderJoin() {
-  const [v, setV] = useState({ name: "", phone: "", nid: "", emergencyName: "", emergencyPhone: "", licenseNo: "", bikeBrand: "", bikeModel: "", bikePlate: "", bikeChassis: "" });
+export function RiderJoin({ phone: givenPhone = "" }: { phone?: string }) {
+  const [v, setV] = useState({ name: "", phone: givenPhone, nid: "", emergencyName: "", emergencyPhone: "", licenseNo: "", bikeBrand: "", bikeModel: "", bikePlate: "", bikeChassis: "" });
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
   const [selfie, setSelfie] = useState<File | null>(null);
   const [nidFront, setNidFront] = useState<File | null>(null);
@@ -167,7 +167,7 @@ export function RiderJoin() {
       </div>
       <Group title="১. আপনার পরিচয়">
         <input className={field} value={v.name} onChange={set("name")} maxLength={80} autoComplete="name" placeholder="পুরো নাম (NID অনুযায়ী)" aria-label="Full name" />
-        <input className={field} value={v.phone} onChange={set("phone")} inputMode="tel" autoComplete="tel" placeholder="মোবাইল নম্বর (01XXXXXXXXX)" aria-label="Mobile number" />
+        <input className={field} value={v.phone} onChange={set("phone")} readOnly={Boolean(givenPhone)} inputMode="tel" autoComplete="tel" placeholder="মোবাইল নম্বর (01XXXXXXXXX)" aria-label="Mobile number" />
         <PickFile label="Selfie" hint="মুখ পরিষ্কার দেখা যায় এমন ছবি।" file={selfie} onPick={setSelfie} selfie />
         <input className={field} value={v.nid} onChange={(e) => setV((s) => ({ ...s, nid: e.target.value.replace(/\D/g, "").slice(0, 17) }))} inputMode="numeric" placeholder="NID নম্বর" aria-label="NID number" />
         <PickFile label="NID-এর সামনের ছবি" hint="চার কোণা পরিষ্কার দেখা যায় এমন ছবি।" file={nidFront} onPick={setNidFront} />

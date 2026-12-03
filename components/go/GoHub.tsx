@@ -7,6 +7,7 @@ import { RideDeck } from "@/components/go/BookRide";
 import { RiderMode } from "@/components/go/RiderMode";
 import { RiderStart } from "@/components/auth/DeviceStart";
 import { RiderPhonePrompt } from "@/components/go/RiderPhonePrompt";
+import { PasswordCard } from "@/components/auth/MemberAccess";
 import { Icon } from "@/components/ui/Icon";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -135,6 +136,7 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
         {notices}
         {apps && canRide && <RiderPhonePrompt />}
         {apps && canRide && <RiderMode />}
+        {apps && canRide && <PasswordCard />}
         {apps && !canRide && (
           <section className="card-surface p-5 flex items-start gap-3" aria-label="bKash number locked">
             <Icon name="account_balance_wallet" />
@@ -151,7 +153,7 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
 
   // Live Ride: any approved member can book straight away (no separate passenger verification).
   return (
-    <RideDeck showForm={apps !== null}>
+    <RideDeck showForm={apps !== null} below={<div className="mt-6"><PasswordCard /></div>}>
       <header className="sr-ride-hero">
         <div className="min-w-0">
           <p className="sr-ride-hero-chip"><Icon name="verified_user" size={14} /> 100% নারী captain</p>

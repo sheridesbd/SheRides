@@ -123,6 +123,22 @@ export async function memberLoginLink(userId: string): Promise<{ url?: string; e
   }
 }
 
+/** Mark a "password ভুলে গেছি" request as answered (after sending her a login link). */
+export async function closeResetRequest(requestId: string) {
+  if (!UUID.test(requestId)) return { error: "Invalid request." };
+  try {
+    const { profile } = await requirePermission("review");
+    const admin = createAdminClient();
+    if (!admin) return { error: "Not configured on this server." };
+    const { error } = await admin.from("password_reset_requests").update({ handled_at: new Date().toISOString(), handled_by: profile?.id ?? null }).eq("id", requestId);
+    if (error) return { error: error.message };
+    revalidatePath("/admin/go");
+    return {};
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Could not close this request." };
+  }
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES = new Set(["approved", "rejected", "suspended", "pending"]);
 
