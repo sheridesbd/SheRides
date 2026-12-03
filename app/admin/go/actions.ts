@@ -29,6 +29,75 @@ export async function passengerSelfie(userId: string): Promise<{ url: string | n
   return { url: signed?.signedUrl ?? null };
 }
 
+export type MemberLogin = {
+  method: "mobile" | "email" | "none";
+  mobile: string | null;
+  email: string | null;
+  lastSignIn: string | null;
+  createdAt: string | null;
+  duplicates: { name: string; status: string; mobile: string | null }[];
+};
+
+/** How a member signs in (mobile or email + password), when she last did, and any other account with the same NID or mobile. */
+export async function memberLogin(userId: string): Promise<{ login?: MemberLogin; error?: string }> {
+  if (!UUID.test(userId)) return { error: "Invalid request." };
+  try {
+    await requirePermission("review");
+    const admin = createAdminClient();
+    if (!admin) return { error: "Not configured on this server." };
+    const [{ data: auth, error }, { data: phoneRow }, { data: myApps }] = await Promise.all([
+      admin.auth.admin.getUserById(userId),
+      admin.from("member_phones").select("phone").eq("user_id", userId).maybeSingle(),
+      admin.from("go_applications").select("nid_number").eq("user_id", userId),
+    ]);
+    if (error || !auth.user) return { error: error?.message ?? "Account not found." };
+    const user = auth.user;
+    const email = user.email ?? "";
+    const meta = user.user_metadata ?? {};
+    const mobile = (phoneRow?.phone as string | undefined) ?? null;
+    const method: MemberLogin["method"] = email.endsWith("@phone.sherides.online") ? "mobile" : email.endsWith("@review.sherides.online") || !email ? "none" : "email";
+
+    // Other accounts that look like the same woman: same NID, or the mobile she claimed / owns.
+    const nids = [...new Set((myApps ?? []).map((a) => a.nid_number as string).filter(Boolean))];
+    const others = new Set<string>();
+    if (nids.length) {
+      const { data } = await admin.from("go_applications").select("user_id").in("nid_number", nids).neq("user_id", userId);
+      for (const row of data ?? []) others.add(row.user_id as string);
+    }
+    if (typeof meta.phone_conflict_with === "string" && UUID.test(meta.phone_conflict_with)) others.add(meta.phone_conflict_with);
+    const ids = [...others].slice(0, 5);
+    const duplicates: MemberLogin["duplicates"] = [];
+    if (ids.length) {
+      const [{ data: profiles }, { data: apps }, { data: phones }] = await Promise.all([
+        admin.from("profiles").select("id, full_name, verified").in("id", ids),
+        admin.from("go_applications").select("user_id, status").in("user_id", ids),
+        admin.from("member_phones").select("user_id, phone").in("user_id", ids),
+      ]);
+      for (const id of ids) {
+        const profile = (profiles ?? []).find((p) => p.id === id);
+        const app = (apps ?? []).find((a) => a.user_id === id);
+        duplicates.push({
+          name: (profile?.full_name as string) || "Member",
+          status: (app?.status as string) ?? (profile?.verified ? "approved" : "waiting"),
+          mobile: ((phones ?? []).find((p) => p.user_id === id)?.phone as string | undefined) ?? null,
+        });
+      }
+    }
+    return {
+      login: {
+        method,
+        mobile: mobile ?? (typeof meta.claimed_phone === "string" ? meta.claimed_phone : null),
+        email: method === "email" ? email : null,
+        lastSignIn: user.last_sign_in_at ?? null,
+        createdAt: user.created_at ?? null,
+        duplicates,
+      },
+    };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Could not load sign-in details." };
+  }
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES = new Set(["approved", "rejected", "suspended", "pending"]);
 
