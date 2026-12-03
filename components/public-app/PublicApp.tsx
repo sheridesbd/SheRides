@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { PassengerJoin, RiderJoin } from "@/components/auth/JoinForms";
+import { MemberLogin } from "@/components/auth/MemberAccess";
 import { ApplyForm } from "@/components/go/ApplyForm";
 import { GoHub } from "@/components/go/GoHub";
 import { RideDetails } from "@/components/go/RideDetails";
@@ -50,6 +51,17 @@ export function PublicApp() {
     );
   }
 
+  if (flow === "login") {
+    return (
+      <main className="public-app">
+        <div className="public-panel">
+          <Link className="public-back" href="/"><Icon name="arrow_back" size={18} /> Back</Link>
+          {loading ? <p role="status">Loading…</p> : user ? <p>আপনি ঢুকে আছেন। <Link href="/" className="font-semibold text-[#7044f5]">SheRides খুলুন</Link></p> : <MemberLogin />}
+        </div>
+      </main>
+    );
+  }
+
   if (flow !== "partner" && flow !== "ride") {
     return (
       <main className="public-app public-app-home">
@@ -69,6 +81,7 @@ export function PublicApp() {
             <span className="public-action-icon public-icon-mint"><Icon name="location_on" size={22} /></span>
             Take a Ride
           </Link>
+          <Link className="mt-2 text-center text-sm font-semibold text-[#7044f5]" href="/?flow=login">আগে থেকে account আছে? Login</Link>
         </div>
       </main>
     );
@@ -91,6 +104,7 @@ export function PublicApp() {
             <p className="my-4">অ্যাডমিন অনুমোদনের অপেক্ষায় আছে। অনুমোদন হলে আপনি এখান থেকেই ride book করতে পারবেন।</p>
             <button className="public-action public-mint" type="button" onClick={() => void refreshUser()}>Check approval status</button>
             <button className="public-back ml-2" type="button" onClick={() => void signOut()}>Sign out</button>
+            <p className="mt-4 text-sm">আগে থেকে approved account আছে? <button type="button" className="font-semibold text-[#7044f5]" onClick={() => void signOut().then(() => window.location.replace("/?flow=login"))}>সেই account-এ Login করুন</button></p>
           </section>
         ) : validTrip ? <RideDetails key={trip} id={trip} /> : step === "apply" ? (
           <ApplyForm key={flow} role={flow === "partner" ? "rider" : "passenger"} />
