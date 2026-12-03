@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { reviewInputError } from "@/lib/approval";
-import { requirePermission } from "@/lib/supabase/require-admin";
+import { requireAdmin, requirePermission } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -95,6 +95,31 @@ export async function memberLogin(userId: string): Promise<{ login?: MemberLogin
     };
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Could not load sign-in details." };
+  }
+}
+
+/**
+ * Main admin only: a one-time link that signs this member in on whatever phone opens it (new phone,
+ * cleared app, or she made a duplicate). Members have no login screen, so this is how she gets back in.
+ */
+export async function memberLoginLink(userId: string): Promise<{ url?: string; error?: string }> {
+  if (!UUID.test(userId)) return { error: "Invalid request." };
+  try {
+    await requireAdmin();
+    const admin = createAdminClient();
+    if (!admin) return { error: "Not configured on this server." };
+    const { data: auth } = await admin.auth.admin.getUserById(userId);
+    const email = auth.user?.email;
+    if (!email || email.endsWith("@review.sherides.online")) return { error: "This is a duplicate sign-up. Send the link from her original account." };
+    const { data: profile } = await admin.from("profiles").select("verified, role").eq("id", userId).maybeSingle();
+    if (!profile?.verified || profile.role === "admin" || profile.role === "moderator") return { error: "Only approved members can get a login link." };
+    const generated = await admin.auth.admin.generateLink({ type: "magiclink", email });
+    const tokenHash = generated.data?.properties?.hashed_token;
+    if (generated.error || !tokenHash) return { error: "Could not make the link. Try again." };
+    const site = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "https://sherides.online";
+    return { url: `${site}/auth/callback?token_hash=${encodeURIComponent(tokenHash)}&type=magiclink&flow=oauth` };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Could not make the link." };
   }
 }
 
