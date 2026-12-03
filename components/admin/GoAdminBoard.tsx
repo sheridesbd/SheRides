@@ -375,7 +375,7 @@ function LoginCard({ userId, canResetPassword }: { userId: string; canResetPassw
   }, [userId]);
   const mobile = showMobile(login?.mobile ?? null);
   const how =
-    login?.method === "mobile" ? "Stays signed in on her phone (mobile number account)" : login?.method === "email" ? "Email + password" : "Cannot sign in (duplicate sign-up)";
+    login?.method === "mobile" ? "Mobile number + password (Login page)" : login?.method === "email" ? "Email + password" : "Cannot sign in (duplicate sign-up)";
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#1f1f24] p-4" aria-label="Sign-in and password">
       <h3 className="font-semibold">Sign-in &amp; password</h3>
@@ -417,7 +417,7 @@ function LoginCard({ userId, canResetPassword }: { userId: string; canResetPassw
           {canResetPassword && login.method !== "none" && (
             <div className="flex flex-col gap-2 border-t border-white/10 pt-3">
               <p className="text-sm text-white/70">
-                Password: hidden for safety, nobody can see it. Members never type a password in the app, so if she cannot get in, use the login link above. Change it only if she signs in with email.
+                Password: hidden for safety, nobody can see it. She can set her own in the app (Rider Mode → আমার password). Or set one here and tell her: Login page → mobile {mobile ?? ""} + this password. Fastest if she is stuck: the login link above.
               </p>
               <div className="flex justify-end">
                 <ResetPasswordControls userId={userId} startOpen />
