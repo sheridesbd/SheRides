@@ -7,6 +7,7 @@ import {
   WAITING_PER_MINUTE,
   formatTaka,
   goErrorMessage,
+  geocodeAddress,
   roadKm,
   sheRidesFare,
   type GoPlace,
@@ -102,6 +103,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTrip, setActiveTrip] = useState<string | null>(null);
+  const [dropDraft, setDropDraft] = useState(drop?.label ?? "");
   const { user } = useAuth();
 
   const km = useMemo(() => (pickup && drop ? roadKm(pickup, drop) : null), [pickup, drop]);
@@ -134,20 +136,32 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
   async function submit() {
     setError(null);
     setActiveTrip(null);
-    if (!pickup) return setError("Set a pickup point, or allow location access.");
-    if (kind !== "hire" && !drop) return setError("Choose where you are going from the suggestions.");
-    if (kind === "scheduled" && !when) return setError("Choose a pickup date and time.");
+    if (!pickup) return setError("পিকআপ দিন, অথবা লোকেশন চালু করুন।");
+    if (kind === "scheduled" && !when) return setError("পিকআপের তারিখ আর সময় দিন।");
+    let destination = drop;
+    if (kind !== "hire" && !destination && dropDraft.trim().length >= 2) {
+      setBusy(true);
+      destination = await geocodeAddress(dropDraft, pickup);
+      if (destination) onDrop(destination);
+    }
+    if (kind !== "hire" && !destination) {
+      setBusy(false);
+      return setError("কোথায় যাবেন? নাম লিখুন, অথবা তালিকা থেকে বেছে নিন।");
+    }
     const supabase = createClient();
-    if (!supabase) return setError("Ride booking is not connected yet.");
+    if (!supabase) {
+      setBusy(false);
+      return setError("Ride booking is not connected yet.");
+    }
     setBusy(true);
     const payload = {
       p_kind: kind,
       p_pickup_text: pickup.label,
       p_pickup_lat: pickup.lat,
       p_pickup_lng: pickup.lng,
-      p_drop_text: drop?.label ?? null,
-      p_drop_lat: drop?.lat ?? null,
-      p_drop_lng: drop?.lng ?? null,
+      p_drop_text: destination?.label ?? null,
+      p_drop_lat: destination?.lat ?? null,
+      p_drop_lng: destination?.lng ?? null,
       p_scheduled_at: kind !== "now" && when ? new Date(when).toISOString() : null,
       p_hire_hours: kind === "hire" ? hours : null,
       p_payment: payment,
@@ -189,6 +203,12 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
       await supabase.rpc("go_add_ride_stop", { p_ride_id: rideId, p_label: stop.label, p_lat: stop.lat, p_lng: stop.lng });
     }
     await sendPhoto(rideId);
+    void fetch("/api/go/nearby-notify", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ rideId }),
+      keepalive: true,
+    }).catch(() => undefined);
     setBusy(false);
     router.push(`/?flow=ride&trip=${rideId}`);
   }
@@ -244,7 +264,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
         <span className="sr-route-line" aria-hidden="true" />
         <PlaceInput label="Pickup / পিকআপ" icon="trip_origin" value={pickup} onChange={onPickup} allowCurrentLocation
           autoLocate={autoLocate && !pickup} placeholder="এখানে লিখুন বা current location" />
-        <PlaceInput label="Where to? / কোথায়?" icon="flag" value={drop} onChange={onDrop} near={pickup} placeholder="কোথায় যাবেন?" />
+        <PlaceInput label="Where to? / কোথায়?" icon="flag" value={drop} onChange={onDrop} onDraft={setDropDraft} near={pickup} placeholder="কোথায় যাবেন?" />
         {stopOpen ? (
           <PlaceInput label="Stop / থামবেন" icon="add_location_alt" value={stop} onChange={setStop} near={pickup} placeholder="পথে কোথাও থামবেন?" />
         ) : (

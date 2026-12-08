@@ -368,25 +368,53 @@ async function nominatimSearch(q: string, signal?: AbortSignal): Promise<GoPlace
  *   3. Nominatim
  *   4. If nothing matches the full text, the last words alone (e.g. "... tejgaon" -> Tejgaon) as "near" results
  */
+function withTimeout<T>(work: Promise<T>, ms: number, fallback: T, signal?: AbortSignal): Promise<T> {
+  if (signal?.aborted) return Promise.reject(new DOMException("aborted", "AbortError"));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException("aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        if ((err as Error)?.name === "AbortError") reject(err);
+        else resolve(fallback);
+      },
+    );
+  });
+}
+
 export async function searchPlaces(query: string, signal?: AbortSignal, near?: { lat: number; lng: number } | null): Promise<GoPlace[]> {
   const q = query.trim();
   if (q.length < 2) return [];
   const center = near ?? { lat: 23.78, lng: 90.4 };
+  const savedPromise = loadSheRidesPlaces().then((rows) => matchSaved(rows, q)).catch(() => [] as GoPlace[]);
+  const photonPromise = photonSearch(q, center, signal).catch((err) => {
+    if ((err as Error)?.name === "AbortError") throw err;
+    return [] as GoPlace[];
+  });
+  // A slow staff list or a stuck map server must not hide the other results.
   const [saved, photon] = await Promise.all([
-    loadSheRidesPlaces().then((rows) => matchSaved(rows, q)),
-    photonSearch(q, center, signal).catch((err) => {
-      if ((err as Error)?.name === "AbortError") throw err;
-      return [] as GoPlace[];
-    }),
+    withTimeout(savedPromise, 500, [] as GoPlace[], signal),
+    withTimeout(photonPromise, 1200, [] as GoPlace[], signal),
   ]);
   let rows = [...saved, ...photon];
-  if (!rows.length) rows = await nominatimSearch(q, signal).catch(() => []);
-  if (!rows.length) {
+  if (!rows.length) rows = await withTimeout(nominatimSearch(q, signal).catch(() => [] as GoPlace[]), 1500, [] as GoPlace[], signal);
+  if (!rows.length && !signal?.aborted) {
     const words = q.split(/\s+/).filter(Boolean);
     for (const take of [2, 1]) {
       if (words.length <= take) continue;
       const tail = words.slice(-take).join(" ");
-      const loose = await photonSearch(tail, center, signal).catch(() => [] as GoPlace[]);
+      const loose = await withTimeout(photonSearch(tail, center, signal).catch(() => [] as GoPlace[]), 800, [] as GoPlace[], signal);
       if (loose.length) {
         rows = loose.slice(0, 4).map((row) => ({ ...row, label: `${row.label} (কাছাকাছি)` }));
         break;
@@ -395,6 +423,12 @@ export async function searchPlaces(query: string, signal?: AbortSignal, near?: {
   }
   const seen = new Set<string>();
   return rows.filter((row) => !seen.has(row.label) && seen.add(row.label)).slice(0, 7);
+}
+
+/** Top suggestion, or a geocoded typed address. Null only when nothing in Bangladesh matches. */
+export async function geocodeAddress(query: string, near?: { lat: number; lng: number } | null): Promise<GoPlace | null> {
+  const rows = await searchPlaces(query, undefined, near);
+  return rows[0] ?? null;
 }
 
 export async function reversePlace(lat: number, lng: number): Promise<string> {
