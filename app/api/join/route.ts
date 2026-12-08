@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { normalizeBdPhone, phoneAuthEmail } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createMember, openSession } from "@/lib/server/member-session";
+import { createMember, findMemberId, openMemberByPhone, openSession } from "@/lib/server/member-session";
 import { checkUploadedFile } from "@/lib/server/upload-guard";
 
 export const dynamic = "force-dynamic";
@@ -37,8 +37,8 @@ function fileOf(form: FormData, key: string, allowed: Set<string>, label: string
  * Public sign-up, one step. No sign-in and no recovery screen.
  * - kind=passenger: name + mobile + selfie. Waits in the admin member queue.
  * - kind=rider: the whole rider application at once. Waits in the admin applications list.
- * A mobile number that already belongs to someone is refused (409): she signs in to that account instead,
- * so one number never becomes two accounts.
+ * A mobile number that already belongs to someone signs that account in on this phone.
+ * One number never becomes two accounts.
  */
 export async function POST(request: Request) {
   const admin = createAdminClient();
@@ -87,12 +87,15 @@ export async function POST(request: Request) {
   }
 
   // Is this mobile already someone's? A lookup error is never treated as "not found".
-  const { data: owner, error: lookupError } = await admin.from("member_phones").select("user_id").eq("phone", phone).maybeSingle();
-  if (lookupError) return NextResponse.json({ error: "এখন জমা নেওয়া যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।", retry: true }, { status: 503 });
-  const conflictOwner = (owner?.user_id as string | undefined) ?? null;
-  // One mobile number = one account (like Uber). She signs in with her password instead of applying again.
+  const found = await findMemberId(admin, phone);
+  if (found.error) return NextResponse.json({ error: "এখন জমা নেওয়া যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।", retry: true }, { status: 503 });
+  const conflictOwner = found.userId;
+  // One mobile number = one account. She is signed in, not shown an error.
   if (conflictOwner) {
-    return NextResponse.json({ error: "এই নম্বরে আগে থেকেই SheRides account আছে। পেছনে গিয়ে নম্বর দিন, তারপর password দিয়ে ঢুকুন।", exists: true }, { status: 409 });
+    const opened = await openMemberByPhone(admin, conflictOwner);
+    if (opened.staff) return NextResponse.json({ error: opened.error, exists: true, staff: true }, { status: 403 });
+    if (opened.error) return NextResponse.json({ error: opened.error, exists: true, signedIn: false, retry: true }, { status: 500 });
+    return NextResponse.json({ ok: true, exists: true, signedIn: true });
   }
 
   let conflictNote: string | null = null;
@@ -107,6 +110,13 @@ export async function POST(request: Request) {
   const made = await createMember(admin, email, meta, false);
   if (made.error || !made.id) {
     const raced = /already|registered|duplicate|exists/i.test(made.error ?? "");
+    if (raced) {
+      const again = await findMemberId(admin, phone);
+      if (again.userId) {
+        const opened = await openMemberByPhone(admin, again.userId);
+        if (!opened.error) return NextResponse.json({ ok: true, exists: true, signedIn: true });
+      }
+    }
     return NextResponse.json({ error: raced ? "এই নম্বর দিয়ে একটু আগেই জমা হয়েছে। আবার চেষ্টা করুন।" : "জমা দেওয়া যায়নি। আবার চেষ্টা করুন।", retry: true }, { status: raced ? 409 : 500 });
   }
   const uid = made.id;

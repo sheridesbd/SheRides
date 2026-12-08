@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { persistentCookie } from "@/lib/session-cookie";
 import { isSupabaseConfigured } from "./config";
 
 export async function createServerSupabase() {
@@ -16,7 +17,7 @@ export async function createServerSupabase() {
         setAll(cookiesToSet) {
           try {
             cookiesToSet.forEach(({ name, value, options }) => {
-              cookieStore.set(name, value, options);
+              cookieStore.set(name, value, persistentCookie(value, options));
             });
           } catch {
             /* ignore when called from a Server Component */
