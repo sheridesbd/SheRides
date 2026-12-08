@@ -27,7 +27,7 @@
     "web-push": "4.0.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.56.1",
+    "@playwright/test": "^1.65.2",
     "@types/leaflet": "^1.9.22",
     "@types/node": "22.19.11",
     "@types/react": "19.2.18",
