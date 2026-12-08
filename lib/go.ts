@@ -397,17 +397,53 @@ export async function searchPlaces(query: string, signal?: AbortSignal, near?: {
   return rows.filter((row) => !seen.has(row.label) && seen.add(row.label)).slice(0, 7);
 }
 
-export async function reversePlace(lat: number, lng: number): Promise<string> {
+const REVERSE_TIMEOUT_MS = 2_500;
+const REVERSE_DEBOUNCE_MS = 400;
+let reverseTimer: ReturnType<typeof setTimeout> | null = null;
+let reverseJob: { lat: number; lng: number; waiters: Array<(label: string) => void> } | null = null;
+
+function coordinateLabel(lat: number, lng: number) {
+  return `আপনার অবস্থান (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+}
+
+async function fetchReverseLabel(lat: number, lng: number, timeoutMs: number) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=en,bn&zoom=17&lat=${lat}&lon=${lng}`;
-    const response = await fetch(url, { headers: { Accept: "application/json" } });
+    const response = await fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal });
     if (!response.ok) throw new Error("reverse failed");
     const row = (await response.json()) as { display_name?: string };
     if (row.display_name) return row.display_name.split(", ").slice(0, 4).join(", ");
   } catch {
-    /* fall through */
+    /* timeout or network: the pin is already on the map */
+  } finally {
+    clearTimeout(timer);
   }
-  return `My location (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+  return coordinateLabel(lat, lng);
+}
+
+/**
+ * Address for a pin. Calls within 400ms share one lookup, and each lookup
+ * gives up after 2.5s so the booking screen never waits on the geocoder.
+ */
+export function reversePlace(lat: number, lng: number, timeoutMs = REVERSE_TIMEOUT_MS): Promise<string> {
+  return new Promise((resolve) => {
+    if (!reverseJob) reverseJob = { lat, lng, waiters: [] };
+    reverseJob.lat = lat;
+    reverseJob.lng = lng;
+    reverseJob.waiters.push(resolve);
+    if (reverseTimer) clearTimeout(reverseTimer);
+    reverseTimer = setTimeout(() => {
+      const job = reverseJob;
+      reverseJob = null;
+      reverseTimer = null;
+      if (!job) return;
+      void fetchReverseLabel(job.lat, job.lng, timeoutMs).then((label) => {
+        for (const waiter of job.waiters) waiter(label);
+      });
+    }, REVERSE_DEBOUNCE_MS);
+  });
 }
 
 export function mapsLink(lat: number, lng: number) {
