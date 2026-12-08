@@ -189,6 +189,12 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
       await supabase.rpc("go_add_ride_stop", { p_ride_id: rideId, p_label: stop.label, p_lat: stop.lat, p_lng: stop.lng });
     }
     await sendPhoto(rideId);
+    void fetch("/api/go/nearby-notify", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ rideId }),
+      keepalive: true,
+    }).catch(() => undefined);
     setBusy(false);
     router.push(`/?flow=ride&trip=${rideId}`);
   }
