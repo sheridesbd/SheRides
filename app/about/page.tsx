@@ -21,10 +21,10 @@ export default function AboutPage() {
       </p>
       <InfoSection title="Take a ride or become a partner">
         <p>
-          The home page has two paths. Take a Ride is for passengers. Become a Partner is for women who carry passengers on a motorcycle or scooter. Partners are asked to carry a second helmet for the passenger.
+          The home page has two paths. Take a Ride is for passengers. Become a Partner is for women who carry passengers on a motorcycle or scooter.
         </p>
         <p>
-          You create an account with your name, date of birth, a password, and either an email address or a Bangladesh mobile number. An administrator approves the account before you can continue. SheRides rides are only for women. Before you can book or carry passengers, an administrator checks your face, name, and NID by hand.
+          An admin checks your name, face, and NID before you can book or ride.
         </p>
       </InfoSection>
       <InfoSection title="On a ride">

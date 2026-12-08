@@ -64,10 +64,6 @@ function Label({ id, bn, en }: { id: string; bn: string; en: string }) {
   );
 }
 
-function Hint({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-[#5e5276]">{children}</p>;
-}
-
 function FieldError({ id, text }: { id: string; text?: string }) {
   if (!text) return null;
   return <p id={id} role="alert" className="text-sm text-error">{text}</p>;
@@ -174,7 +170,6 @@ export function PassengerJoin({ phone: givenPhone = "", onChangeNumber }: { phon
       <p className="text-xs font-semibold text-[#7044f5]">ধাপ {step} / ২ · Step {step} of 2</p>
       {step === 1 ? (
         <>
-          <Hint>প্রথমে নাম দিন। মোবাইল নম্বর ভরা আছে। / Start with your name. Your mobile number is already filled in.</Hint>
           <div className="flex flex-col gap-1">
             <Label id="ride-name" bn="আপনার নাম" en="Your name" />
             <input id="ride-name" className={field} value={name} onChange={(e) => { setName(e.target.value); setInvalid((s) => ({ ...s, name: undefined })); }} maxLength={80} autoComplete="name" autoFocus placeholder="যেমন: রুমা আক্তার" aria-label="Your name" aria-invalid={Boolean(invalid.name)} aria-describedby={invalid.name ? "ride-name-error" : undefined} />
@@ -190,12 +185,11 @@ export function PassengerJoin({ phone: givenPhone = "", onChangeNumber }: { phon
         </>
       ) : (
         <>
-          <Hint>SheRides শুধু মেয়েদের জন্য। একটা selfie দিন। অ্যাডমিন দেখে অনুমোদন দিলে ride book করতে পারবেন। / SheRides is for women. Add one selfie. After admin approval you can book a ride.</Hint>
-          <PickFile label="Selfie" hint="শুধু অ্যাডমিন দেখবে, আপনি নারী কিনা নিশ্চিত হতে। / Only admin sees this, to confirm you are a woman." file={selfie} onPick={(file) => { setSelfie(file); setInvalid((s) => ({ ...s, selfie: undefined })); }} selfie />
+          <PickFile label="Selfie" hint="মুখ স্পষ্ট দেখা যাক। / Face clearly visible." file={selfie} onPick={(file) => { setSelfie(file); setInvalid((s) => ({ ...s, selfie: undefined })); }} selfie />
           <FieldError id="ride-selfie-error" text={invalid.selfie} />
           <label className="flex items-start gap-2 text-sm text-[#2f2347]">
             <input type="checkbox" checked={declared} onChange={(e) => { setDeclared(e.target.checked); setInvalid((s) => ({ ...s, declared: undefined })); }} className="mt-1 h-5 w-5 accent-[#6c5ce7]" />
-            <span>আমি একজন নারী এবং এই ছবি আমারই। মিথ্যা তথ্য দিলে আমার account বন্ধ হতে পারে। / I am a woman and this photo is of me. False information can close my account.</span>
+            <span>আমি নিশ্চিত করছি যে আমি একজন নারী। / I confirm I am a woman.</span>
           </label>
           <FieldError id="ride-declared-error" text={invalid.declared} />
           {known ? <AccountFound phone={phone} message={error ?? "এই নম্বরে account আছে। সেটাই খুলে দেওয়া হচ্ছে। / This number already has an account. Opening it."} /> : error ? <p role="alert" className="text-sm text-error">{error}</p> : null}
@@ -300,7 +294,6 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Become a Partner</h1>
         <p className="text-xs font-semibold text-[#7044f5]">ধাপ {step} / ৩ · Step {step} of 3</p>
-        <Hint>অ্যাডমিন হাতে দেখে অনুমোদন দেবেন। ডকুমেন্ট শুধু অ্যাডমিন দেখতে পাবে। / Admin reviews this by hand. Only admin can see the documents.</Hint>
       </div>
       {step === 1 && (
         <Group title="১. আপনার নাম / Your name">
@@ -327,7 +320,7 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
               <input id="partner-nid" className={field} value={v.nid} onChange={(e) => { setV((s) => ({ ...s, nid: e.target.value.replace(/\D/g, "").slice(0, 17) })); setInvalid((s) => ({ ...s, nid: undefined })); }} inputMode="numeric" placeholder="১০–১৭ সংখ্যা" aria-label="NID number" aria-invalid={Boolean(invalid.nid)} />
               <FieldError id="partner-nid-error" text={invalid.nid} />
             </div>
-            <PickFile label="NID-এর সামনের ছবি" hint="চার কোণা পরিষ্কার দেখা যায় এমন ছবি। / All four corners visible." file={nidFront} onPick={(file) => { setNidFront(file); setInvalid((s) => ({ ...s, nidFront: undefined })); }} />
+            <PickFile label="NID-এর সামনের ছবি" hint="সামনের দিক। / Front of the card." file={nidFront} onPick={(file) => { setNidFront(file); setInvalid((s) => ({ ...s, nidFront: undefined })); }} />
             <FieldError id="partner-nid-front-error" text={invalid.nidFront} />
             <PickFile label="NID-এর পেছনের ছবি" hint="কার্ডের উল্টো পিঠ। / The back of the card." file={nidBack} onPick={setNidBack} optional />
           </Group>
@@ -376,11 +369,11 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
             <input id="partner-chassis" className={`${field} font-mono tracking-wider`} value={v.bikeChassis} onChange={(e) => { setV((s) => ({ ...s, bikeChassis: normalizeChassis(e.target.value).slice(0, 25) })); setInvalid((s) => ({ ...s, bikeChassis: undefined })); }} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="রেজিস্ট্রেশনের কাগজ থেকে" aria-label="Chassis number" aria-invalid={Boolean(invalid.bikeChassis)} />
             <FieldError id="partner-chassis-error" text={invalid.bikeChassis} />
           </div>
-          <PickFile label="বাইকের কাগজ" hint="রেজিস্ট্রেশন ও ট্যাক্স টোকেন (ছবি বা PDF)। / Registration and tax token (photo or PDF)." file={bikePapers} onPick={(file) => { setBikePapers(file); setInvalid((s) => ({ ...s, bikePapers: undefined })); }} />
+          <PickFile label="বাইকের কাগজ" hint="রেজিস্ট্রেশন ও ট্যাক্স টোকেন। / Registration and tax token." file={bikePapers} onPick={(file) => { setBikePapers(file); setInvalid((s) => ({ ...s, bikePapers: undefined })); }} />
           <FieldError id="partner-papers-error" text={invalid.bikePapers} />
           <label className="flex items-start gap-2 text-sm text-[#2f2347]">
             <input type="checkbox" checked={declared} onChange={(e) => { setDeclared(e.target.checked); setInvalid((s) => ({ ...s, declared: undefined })); }} className="mt-1 h-5 w-5 accent-[#6c5ce7]" />
-            <span>আমি একজন নারী এবং এই ডকুমেন্ট আমারই। মিথ্যা আবেদন বা অন্য কাউকে আমার account ব্যবহার করতে দিলে স্থায়ী নিষেধাজ্ঞা হতে পারে। / I am a woman and these documents are mine. A false application, or letting someone else use my account, can lead to a permanent ban.</span>
+            <span>আমি নিশ্চিত করছি যে আমি একজন নারী। / I confirm I am a woman.</span>
           </label>
           <FieldError id="partner-declared-error" text={invalid.declared} />
           {known ? <AccountFound phone={v.phone} message={error ?? "এই নম্বরে account আছে। সেটাই খুলে দেওয়া হচ্ছে। / This number already has an account. Opening it."} /> : error ? <p role="alert" className="text-sm text-error">{error}</p> : null}

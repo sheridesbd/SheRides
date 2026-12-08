@@ -129,14 +129,14 @@ export default function VerificationPage() {
         </Link>
         <p className="font-label-lg text-accent-magenta mb-2">RIDER VERIFICATION</p>
         <h1 className="font-headline-xl text-headline-xl mb-2">Complete your registration</h1>
-        <p className="font-body-sm text-secondary mb-6">NID is required. Also provide either your driving licence number or bike chassis number. Your documents stay in a private verification bucket.</p>
+        <p className="font-body-sm text-secondary mb-6">NID, plus your licence number or chassis number.</p>
         <form className="flex flex-col gap-4" onSubmit={submit}>
           <input required inputMode="numeric" pattern="[0-9]{10,17}" maxLength={17} value={nid} onChange={(e) => setNid(e.target.value.replace(/\D/g, ""))} placeholder="NID number (10–17 digits)" className="w-full bg-soft-off-white border border-surface-border rounded-lg px-4 py-3" />
           <input maxLength={50} value={license} onChange={(e) => setLicense(e.target.value)} placeholder="Driving licence number (or use chassis below)" className="w-full bg-soft-off-white border border-surface-border rounded-lg px-4 py-3" />
           <input maxLength={50} value={chassis} onChange={(e) => setChassis(e.target.value)} placeholder="Bike chassis number (or use licence above)" className="w-full bg-soft-off-white border border-surface-border rounded-lg px-4 py-3" />
           <div className="rounded-lg border border-dashed border-surface-border bg-soft-off-white p-4 flex flex-col gap-3">
             <span className="font-label-lg block">Verification document</span>
-            <span className="font-body-sm text-secondary block">Driving licence, registration paper, or NID. JPEG/PNG/WebP/PDF, max 10 MB.</span>
+            <span className="font-body-sm text-secondary block">Licence, registration, or NID. Photo or PDF, max 10 MB.</span>
             {file && <span className="font-body-sm text-green-700 truncate">✓ {file.name}</span>}
             <div className="flex gap-2">
               <button type="button" onClick={() => setCameraOpen(true)} className="flex-1 h-12 rounded-full bg-accent-magenta text-white font-label-lg">

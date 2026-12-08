@@ -48,8 +48,8 @@ function ApplyCard({ role, app }: { role: GoRole; app: GoApplication | undefined
           <p className="mt-1 text-base font-bold">{rider ? "An admin is reviewing your captain application" : "An admin needs to approve booking"}</p>
           <p className="mt-2 text-sm text-white/70">
             {rider
-              ? "You cannot go online or receive rides until this is approved. You will get a notification when it is decided."
-              : "Booking stays closed until an admin approves you. You will get a notification when you can book."}
+              ? "You can go online after this is approved."
+              : "You can book after this is approved."}
           </p>
         </div>
       )}

@@ -52,7 +52,7 @@ export default async function PendingApprovalPage({ searchParams }: { searchPara
         <p className="font-label-lg text-accent-magenta mb-2">MEMBERSHIP REVIEW</p>
         <h1 className="font-headline-xl text-headline-xl mb-3">Waiting for admin approval</h1>
         <p className="font-body-md text-secondary mb-6">
-          Your account is in. A SheRides administrator still needs to approve you before you can book or give rides.
+          An admin still needs to approve you before you can book or ride.
         </p>
         {rejection && (
           <p role="alert" className="mb-4 rounded-lg border border-error p-4 font-body-sm text-error">
@@ -62,8 +62,8 @@ export default async function PendingApprovalPage({ searchParams }: { searchPara
         <div className="rounded-lg bg-soft-off-white border border-surface-border p-4 mb-6">
           <p className="font-body-sm text-secondary">
             {captain
-              ? "After approval, reopen this page to submit your Captain selfie, NID and licence for review."
-              : "Once an admin approves your membership, you can continue to ride verification. No SMS code is needed."}
+              ? "After approval, open this page again for your selfie, NID, and licence."
+              : "After approval you can continue. No SMS code is needed."}
           </p>
         </div>
         <form action={leaveAccount}>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CameraCapture } from "@/components/ui/CameraCapture";
 import { Icon } from "@/components/ui/Icon";
 import { useAuth } from "@/lib/auth-context";
@@ -71,7 +71,7 @@ function FilePick({
 
       {selfie && (
         <button type="button" onClick={() => uploadRef.current?.click()} className="self-start text-sm font-semibold underline">
-          Having trouble with live camera? Upload photo from gallery
+          Upload from gallery
         </button>
       )}
 
@@ -151,31 +151,6 @@ export function ApplyForm({ role }: { role: GoRole }) {
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lockRef = useRef(createSubmitLock());
-  const barRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    document.body.dataset.goApply = "open";
-    return () => {
-      delete document.body.dataset.goApply;
-    };
-  }, []);
-
-  useEffect(() => {
-    const bar = barRef.current;
-    const viewport = window.visualViewport;
-    if (!bar || !viewport) return;
-    const place = () => {
-      const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-      bar.style.transform = covered > 0 ? `translateY(-${covered}px)` : "";
-    };
-    place();
-    viewport.addEventListener("resize", place);
-    viewport.addEventListener("scroll", place);
-    return () => {
-      viewport.removeEventListener("resize", place);
-      viewport.removeEventListener("scroll", place);
-    };
-  }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -271,40 +246,34 @@ export function ApplyForm({ role }: { role: GoRole }) {
   return (
     <div className="w-full max-w-2xl mx-auto px-container-margin-mobile lg:px-0 py-6">
 
-      <p className="font-label-caps text-label-caps text-accent-magenta mb-2">WOMEN-ONLY VERIFICATION</p>
-      <h1 className="font-headline-xl text-headline-xl mb-2">
+      <h1 className="font-headline-xl text-headline-xl mb-4">
         {role === "rider" ? "Become a SheRides rider" : "Get verified to book rides"}
       </h1>
-      <p className="font-body-md text-secondary mb-8">
-        SheRides rides are only for women. An admin checks your face, name and NID by hand before you can{" "}
-        {role === "rider" ? "carry passengers" : "book a ride"}. Your documents are stored privately and only admins can see them.
-      </p>
 
-      <form id="go-apply-form" onSubmit={(event) => void submit(event)} className="flex flex-col gap-3 pb-36 lg:pb-32">
+      <form id="go-apply-form" onSubmit={(event) => void submit(event)} className="flex flex-col gap-3 pb-4">
         <Section title="1. Your identity">
           <input value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={80} placeholder="Full name (as on NID)" className={field} />
           <input value={nid} onChange={(e) => setNid(e.target.value.replace(/\D/g, "").slice(0, 17))} inputMode="numeric" placeholder="NID number" className={field} />
           <div className="space-y-6 pt-2">
             <div className="space-y-3">
-              <StepHeading n={1} title="Face photo" sub="Use the front camera with your face inside the oval, or upload a clear selfie." />
+              <StepHeading n={1} title="Face photo" sub="A clear photo of your face." />
               <FilePick
                 label="Selfie"
-                hint="Opens the front camera with a face guide."
+                hint="Front camera or gallery."
                 file={selfie}
                 onPick={setSelfie}
                 capture="user"
               />
             </div>
             <div className="space-y-3">
-              <StepHeading n={2} title="NID card" sub="Back camera, card inside the 1.58 : 1 frame. Or upload a clear photo / PDF." />
-              <FilePick label="NID front" hint="Clear photo, all 4 corners visible" file={nidFront} onPick={setNidFront} capture="environment" />
+              <StepHeading n={2} title="NID card" sub="A clear photo or PDF." />
+              <FilePick label="NID front" hint="Front of the card" file={nidFront} onPick={setNidFront} capture="environment" />
               <FilePick label="NID back" hint="Back side of the card" file={nidBack} onPick={setNidBack} capture="environment" required={false} />
             </div>
           </div>
         </Section>
 
         <Section title="2. Emergency contact">
-          <p className="font-body-sm text-secondary -mt-2">A trusted contact for the SheRides admin team. The number is not shown to captains.</p>
           <input value={emergencyName} onChange={(e) => setEmergencyName(e.target.value)} maxLength={80} placeholder="Name (e.g. Mother, Sister)" className={field} />
           <input value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} inputMode="tel" placeholder="01XXXXXXXXX" className={field} />
         </Section>
@@ -324,43 +293,30 @@ export function ApplyForm({ role }: { role: GoRole }) {
             </datalist>
             <input value={bikePlate} onChange={(e) => setBikePlate(e.target.value)} maxLength={30} placeholder="Number plate (e.g. Dhaka Metro-HA 12-3456)" aria-label="Number plate" className={field} />
             <input value={bikeChassis} onChange={(e) => setBikeChassis(normalizeChassis(e.target.value).slice(0, 25))} maxLength={25} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Chassis number (from registration paper)" aria-label="Chassis number" className={`${field} font-mono tracking-wider`} />
-            <FilePick label="Bike papers" hint="Registration + tax token (one photo or PDF)" file={bikePapers} onPick={setBikePapers} />
-            <p className="font-body-sm text-secondary">
-              You must carry a second clean helmet for your passenger on every ride.
-            </p>
+            <FilePick label="Bike papers" hint="Registration and tax token, one photo or PDF" file={bikePapers} onPick={setBikePapers} />
           </Section>
         )}
 
         <label className="card-surface p-3 flex items-start gap-3 cursor-pointer">
           <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} className="mt-1 h-5 w-5 accent-[#6c5ce7]" />
-          <span className="font-body-sm">
-            I confirm I am a woman and these documents are mine. I understand that a false application, or letting anyone else use my account,
-            means a permanent ban from SheRides and may be reported to the police.
-          </span>
+          <span className="font-body-sm">I confirm I am a woman.</span>
         </label>
 
-        <div
-          ref={barRef}
-          className="go-apply-bar pointer-events-none fixed inset-x-0 z-40 px-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-4 lg:left-64 lg:right-0"
+        {error && (
+          <p id="go-apply-error" className="text-center font-body-sm text-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={busy || saved}
+          aria-busy={busy}
+          aria-describedby={error ? "go-apply-error" : undefined}
+          className="h-14 w-full rounded-full bg-gradient-to-r from-[#241b4a] via-[#6c5ce7] to-[#16708a] text-white font-label-lg inline-flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7044f5] disabled:opacity-70"
         >
-          <div className="pointer-events-auto mx-auto w-full max-w-2xl rounded-2xl border border-white/15 bg-[#ffffff]/95 px-3 py-3 shadow-[0_10px_40px_#7044f530] backdrop-blur-xl">
-            {error && (
-              <p id="go-apply-error" className="mb-2 text-center font-body-sm text-red-200" role="alert">
-                {error}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={busy || saved}
-              aria-busy={busy}
-              aria-describedby={error ? "go-apply-error" : undefined}
-              className="h-14 w-full rounded-full bg-gradient-to-r from-[#241b4a] via-[#6c5ce7] to-[#16708a] text-white font-label-lg inline-flex items-center justify-center gap-2 shadow-[0_0_24px_rgba(108,92,231,0.55)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_36px_rgba(22,112,138,0.75)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.99] disabled:pointer-events-none disabled:opacity-70 motion-reduce:transform-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-            >
-              <Icon name="verified_user" />
-              {saved ? "Application saved" : busy ? progress ?? "Submitting…" : "Confirm & Submit Application"}
-            </button>
-          </div>
-        </div>
+          <Icon name="verified_user" />
+          {saved ? "Application saved" : busy ? progress ?? "Submitting…" : "Confirm and submit"}
+        </button>
       </form>
     </div>
   );
