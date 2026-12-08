@@ -2,9 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { locationErrorMessage, requestRiderLocation } from "@/lib/geolocation";
+import { pickupLocationFallback, requestRiderLocation } from "@/lib/geolocation";
 import { geocodeAddress, reversePlace, searchPlaces, type GoPlace } from "@/lib/go";
 import { MapPicker } from "./MapPicker";
+
+function metersBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const dLat = (a.lat - b.lat) * 111_320;
+  const dLng = (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dLat, dLng);
+}
 
 type Props = {
   label: string;
@@ -36,6 +42,9 @@ export function PlaceInput({ label, icon, value, onChange, allowCurrentLocation,
   const skipSearch = useRef(false);
   const picked = useRef(Boolean(value));
   const listRef = useRef<HTMLUListElement>(null);
+  const followGps = useRef(false);
+  const point = useRef<{ lat: number; lng: number } | null>(null);
+  const address = useRef("");
 
   useEffect(() => {
     if (skipSearch.current) {
@@ -47,7 +56,6 @@ export function PlaceInput({ label, icon, value, onChange, allowCurrentLocation,
       setResults([]);
       return;
     }
-    // Wait a moment for typing to pause, then search. A stuck server must not hide the list.
     const timer = window.setTimeout(() => {
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -74,13 +82,16 @@ export function PlaceInput({ label, icon, value, onChange, allowCurrentLocation,
   useEffect(() => {
     if (!autoLocate || located.current || value) return;
     located.current = true;
-    void fillMyLocation(false);
-    // Run once on mount. fillMyLocation is stable enough for a single GPS read.
+    const controller = new AbortController();
+    void fillMyLocation(controller.signal);
+    return () => controller.abort();
+    // One GPS read when the empty pickup field appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoLocate]);
 
   function applyPlace(place: GoPlace) {
     picked.current = true;
+    followGps.current = false;
     skipSearch.current = true;
     setText(place.label);
     onDraft?.(place.label);
@@ -105,21 +116,46 @@ export function PlaceInput({ label, icon, value, onChange, allowCurrentLocation,
     }
   }
 
-  async function fillMyLocation(manual = true) {
-    setBusy(true);
+  function showFix(position: GeolocationPosition) {
+    if (!followGps.current) return;
+    const lat = position.coords.latitude;
+    const lng = position.coords.longitude;
+    const next = { lat, lng };
+    const shifted = !point.current || metersBetween(point.current, next) > 30;
+    point.current = next;
+    const shown = address.current || "আপনার অবস্থান";
+    picked.current = true;
+    skipSearch.current = true;
+    setText(shown);
+    onDraft?.(shown);
+    onChange({ label: shown, lat, lng });
+    setOpen(false);
     setNote(null);
-    try {
-      const position = await requestRiderLocation();
-      const lat = position.coords.latitude;
-      const lng = position.coords.longitude;
-      const name = await reversePlace(lat, lng);
-      const place = { label: name, lat, lng };
+    setBusy(false);
+    if (!shifted) return;
+    void reversePlace(lat, lng).then((name) => {
+      if (!followGps.current || !point.current || metersBetween(point.current, next) > 40) return;
+      address.current = name;
       skipSearch.current = true;
       setText(name);
-      onChange(place);
-      setOpen(false);
+      onDraft?.(name);
+      onChange({ label: name, lat: point.current.lat, lng: point.current.lng });
+    });
+  }
+
+  async function fillMyLocation(signal?: AbortSignal) {
+    setBusy(true);
+    setNote(null);
+    followGps.current = true;
+    try {
+      const position = await requestRiderLocation({
+        signal,
+        onRefine: (next) => showFix(next),
+      });
+      showFix(position);
     } catch (err) {
-      setNote(manual ? locationErrorMessage(err) : "Location is off. Type a pickup, or tap to try again.");
+      if ((err as Error)?.name === "AbortError") return;
+      if (!point.current) setNote(pickupLocationFallback(err));
     } finally {
       setBusy(false);
     }
@@ -134,6 +170,9 @@ export function PlaceInput({ label, icon, value, onChange, allowCurrentLocation,
           value={text}
           onChange={(event) => {
             picked.current = false;
+            followGps.current = false;
+            address.current = "";
+            point.current = null;
             setText(event.target.value);
             onDraft?.(event.target.value);
             if (value) onChange(null);
@@ -149,7 +188,7 @@ export function PlaceInput({ label, icon, value, onChange, allowCurrentLocation,
             void commitTyped();
           }}
           onFocus={() => results.length && setOpen(true)}
-          placeholder={busy ? "Finding your location…" : placeholder ?? "Type an area, road or place"}
+          placeholder={busy ? "লোকেশন খোঁজা হচ্ছে…" : placeholder ?? "Type an area, road or place"}
           className="min-w-0 flex-1 bg-transparent py-3 text-sm text-[#251b3a] placeholder:text-[#8a7d9e] focus:outline-none"
           enterKeyHint="search"
           autoComplete="off"
@@ -166,7 +205,7 @@ export function PlaceInput({ label, icon, value, onChange, allowCurrentLocation,
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#7044f5] disabled:opacity-60"
           >
             <Icon name="my_location" size={18} />
-            {busy ? "Finding you…" : "Use my current location"}
+            {busy ? "খুঁজছি…" : "Use my current location"}
           </button>
         )}
         {allowMapPick && (

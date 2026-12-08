@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import type * as Leaflet from "leaflet";
 import { Icon } from "@/components/ui/Icon";
 import { reversePlace, searchPlaces, type GoPlace } from "@/lib/go";
-import { requestRiderLocation, locationErrorMessage } from "@/lib/geolocation";
+import { pickupLocationFallback, requestRiderLocation } from "@/lib/geolocation";
 import { DHAKA, loadLeaflet, tileLayer, type MapLayer } from "./leaflet-loader";
 
 /**
@@ -19,7 +19,6 @@ export function MapPicker({ start, title, onPick, onClose }: { start: GoPlace | 
   const libRef = useRef<typeof Leaflet | null>(null);
   const tilesRef = useRef<Leaflet.Layer | null>(null);
   const [mounted, setMounted] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [layer, setLayer] = useState<MapLayer>("street");
   const [query, setQuery] = useState("");
@@ -28,25 +27,31 @@ export function MapPicker({ start, title, onPick, onClose }: { start: GoPlace | 
   const meRef = useRef<{ dot: Leaflet.CircleMarker; ring: Leaflet.Circle } | null>(null);
   const [locating, setLocating] = useState(false);
   const [locNote, setLocNote] = useState<string | null>(null);
+  const labelGen = useRef(0);
 
-  /** Marks the phone's real position (blue dot + accuracy circle) and, when asked, moves the map there. */
+  function drawMe(pos: GeolocationPosition, move: boolean) {
+    const L = libRef.current;
+    const map = mapRef.current;
+    if (!L || !map) return;
+    const ll: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+    meRef.current?.dot.remove();
+    meRef.current?.ring.remove();
+    const ring = L.circle(ll, { radius: Math.min(pos.coords.accuracy || 50, 500), color: "#7044f5", weight: 1, fillColor: "#7044f5", fillOpacity: 0.12, interactive: false }).addTo(map);
+    const dot = L.circleMarker(ll, { radius: 8, color: "#ffffff", weight: 3, fillColor: "#2f6bff", fillOpacity: 1, interactive: false }).addTo(map);
+    meRef.current = { dot, ring };
+    if (move) map.flyTo(ll, pos.coords.accuracy > 200 ? 15 : 17);
+  }
+
+  /** Marks the phone's real position and, when asked, moves the map there. */
   async function showMe(move: boolean) {
     setLocating(true);
     setLocNote(null);
     try {
-      const pos = await requestRiderLocation();
-      const L = libRef.current;
-      const map = mapRef.current;
-      if (!L || !map) return;
-      const ll: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-      meRef.current?.dot.remove();
-      meRef.current?.ring.remove();
-      const ring = L.circle(ll, { radius: Math.min(pos.coords.accuracy, 500), color: "#7044f5", weight: 1, fillColor: "#7044f5", fillOpacity: 0.12, interactive: false }).addTo(map);
-      const dot = L.circleMarker(ll, { radius: 8, color: "#ffffff", weight: 3, fillColor: "#2f6bff", fillOpacity: 1, interactive: false }).addTo(map);
-      meRef.current = { dot, ring };
-      if (move) map.flyTo(ll, 18);
+      const pos = await requestRiderLocation({ onRefine: (next) => drawMe(next, false) });
+      drawMe(pos, move);
     } catch (err) {
-      setLocNote(locationErrorMessage(err));
+      if ((err as Error)?.name === "AbortError") return;
+      setLocNote(pickupLocationFallback(err));
     } finally {
       setLocating(false);
     }
@@ -76,8 +81,11 @@ export function MapPicker({ start, title, onPick, onClose }: { start: GoPlace | 
         window.clearTimeout(timer);
         timer = window.setTimeout(() => {
           const { lat, lng } = map.getCenter();
-          void reversePlace(lat, lng).then(setCenterLabel);
-        }, 500);
+          const gen = ++labelGen.current;
+          void reversePlace(lat, lng).then((name) => {
+            if (gen === labelGen.current) setCenterLabel(name);
+          });
+        }, 350);
       });
       mapRef.current = map;
       setReady(true);
@@ -90,6 +98,8 @@ export function MapPicker({ start, title, onPick, onClose }: { start: GoPlace | 
       mapRef.current?.remove();
       mapRef.current = null;
     };
+    // showMe is read once, after the map exists. Re-running this effect would rebuild the map.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, start]);
 
   useEffect(() => {
@@ -123,14 +133,15 @@ export function MapPicker({ start, title, onPick, onClose }: { start: GoPlace | 
     };
   }, [query]);
 
-  async function confirm() {
+  function confirm() {
     const map = mapRef.current;
     if (!map) return;
-    setBusy(true);
     const { lat, lng } = map.getCenter();
-    const label = centerLabel || (await reversePlace(lat, lng));
-    setBusy(false);
-    onPick({ label, lat, lng });
+    onPick({
+      label: centerLabel || `আপনার অবস্থান (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+      lat,
+      lng,
+    });
   }
 
   function locateMe() {
@@ -187,7 +198,7 @@ export function MapPicker({ start, title, onPick, onClose }: { start: GoPlace | 
         <span className="sr-pin sr-pin-drop sr-pin-center pointer-events-none" aria-hidden="true"><span /></span>
         <div className="absolute left-3 top-3 z-[500] flex flex-col gap-2">
           <button type="button" onClick={locateMe} className="sr-map-chip">
-            <Icon name="my_location" size={18} /> {locating ? "location খুঁজছি…" : "আমার location"}
+            <Icon name="my_location" size={18} /> {locating ? "খুঁজছি…" : "আমার লোকেশন"}
           </button>
           <div className="sr-map-chip p-1">
             {(["street", "satellite"] as MapLayer[]).map((l) => (
@@ -206,8 +217,8 @@ export function MapPicker({ start, title, onPick, onClose }: { start: GoPlace | 
         </p>
         {locNote && <p className="mb-2 text-center text-xs font-semibold text-[#b3261e]">{locNote}</p>}
         <p className="mb-3 text-center text-xs text-[#5e5276]">ম্যাপ টেনে পিনটা গেটের ঠিক উপর আনুন · জুম করতে দুই আঙুল</p>
-        <button type="button" disabled={!ready || busy} onClick={() => void confirm()} className="btn btn-primary h-14 w-full text-lg">
-          {busy ? "নিশ্চিত হচ্ছে…" : "এই জায়গা বেছে নিন"}
+        <button type="button" disabled={!ready} onClick={confirm} className="btn btn-primary h-14 w-full text-lg">
+          এই জায়গা বেছে নিন
         </button>
       </div>
     </div>,
