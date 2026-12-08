@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { ICON_NAMES } from "@/lib/icon-names";
 import { AppProviders } from "@/components/providers/AppProviders";
+import { NearbyAlerts } from "@/components/pwa/NearbyAlerts";
 import { RegisterSW } from "@/components/pwa/RegisterSW";
 import { brandAssetPath } from "@/lib/brand-assets";
 import "./globals.css";
@@ -71,6 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={inter.variable}>
       <head>
         <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
         <link
           href={`https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=${ICON_NAMES.join(",")}&display=block`}
           rel="stylesheet"
@@ -85,6 +87,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-surface text-on-surface font-body-md antialiased">
         <AppProviders>
           {children}
+          <NearbyAlerts />
         </AppProviders>
         <RegisterSW />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: "{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://sherides.online/#organization\",\"name\":\"SheRides\",\"url\":\"https://sherides.online/\",\"description\":\"Women-only ride sharing in Bangladesh.\",\"parentOrganization\":{\"@type\":\"Organization\",\"@id\":\"https://www.brandlinkerbd.com/#organization\",\"name\":\"BrandLinker\",\"url\":\"https://www.brandlinkerbd.com/\",\"founder\":{\"@type\":\"Person\",\"name\":\"RS Lina\",\"url\":\"https://rslina.com/\"}}}" }} />

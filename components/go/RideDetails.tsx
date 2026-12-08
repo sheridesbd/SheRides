@@ -314,7 +314,7 @@ export function RideDetails({ id }: { id: string }) {
         )}
       </div>
 
-      {user && (isPassenger || isRider) && (
+      {user && (isPassenger || isRider) && ride.status !== "completed" && (
         <LandmarkPhoto
           rideId={ride.id}
           myId={user.id}

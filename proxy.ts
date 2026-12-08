@@ -24,6 +24,7 @@ const PUBLIC_PATHS = new Set([
   "/auth/callback",
   "/api/keep-alive",
   "/api/version",
+  "/api/push/config",
   "/api/join",
   "/api/member",
 ]);

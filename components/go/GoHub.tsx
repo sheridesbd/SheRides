@@ -153,7 +153,7 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
 
   // Live Ride: any approved member can book straight away (no separate passenger verification).
   return (
-    <RideDeck showForm={apps !== null} below={<div className="mt-6"><PasswordCard /></div>}>
+    <RideDeck showForm={apps !== null}>
       <header className="sr-ride-hero">
         <div className="min-w-0">
           <p className="sr-ride-hero-chip"><Icon name="verified_user" size={14} /> 100% নারী captain</p>

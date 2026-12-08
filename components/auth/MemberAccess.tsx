@@ -104,8 +104,8 @@ export function MemberGate({ title, children }: { title: string; children: (phon
   );
 }
 
-/** Signed-in member sets or changes her own password, like Uber's account settings. */
-export function PasswordCard() {
+/** Signed-in member sets or changes her own password. `compact` is the profile control. */
+export function PasswordCard({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -129,8 +129,17 @@ export function PasswordCard() {
     setMsg({ ok: true, text: "Password সেট হয়েছে। এই ফোনে মোবাইল নম্বর দিলেই আবার ঢুকতে পারবেন।" });
   }
 
+  if (compact && !open) {
+    return (
+      <button type="button" onClick={() => { setMsg(null); setOpen(true); }} className="btn btn-secondary h-11 px-4 text-sm" id="password">
+        <Icon name="lock_reset" size={18} /> Password সেট / বদলান
+      </button>
+    );
+  }
+
   return (
-    <section className="card-surface flex flex-col gap-3 p-5" aria-label="My password">
+    <section className={`card-surface flex flex-col gap-3 ${compact ? "p-3" : "p-5"}`} aria-label="My password" id="password">
+      {!compact && (
       <div className="flex items-start gap-3">
         <Icon name="lock_reset" />
         <div>
@@ -138,6 +147,8 @@ export function PasswordCard() {
           <p className="font-body-sm text-secondary">মোবাইল নম্বর দিলেই এই ফোনে account খুলে থাকে। চাইলে password-ও সেট করে রাখতে পারেন।</p>
         </div>
       </div>
+      )}
+      {compact && <p className="text-sm font-semibold">Password সেট / বদলান</p>}
       {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-[#137a4f]" : "text-error"}`}>{msg.text}</p>}
       {!open ? (
         <button type="button" onClick={() => setOpen(true)} className="btn btn-secondary self-start">

@@ -368,25 +368,53 @@ async function nominatimSearch(q: string, signal?: AbortSignal): Promise<GoPlace
  *   3. Nominatim
  *   4. If nothing matches the full text, the last words alone (e.g. "... tejgaon" -> Tejgaon) as "near" results
  */
+function withTimeout<T>(work: Promise<T>, ms: number, fallback: T, signal?: AbortSignal): Promise<T> {
+  if (signal?.aborted) return Promise.reject(new DOMException("aborted", "AbortError"));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException("aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        if ((err as Error)?.name === "AbortError") reject(err);
+        else resolve(fallback);
+      },
+    );
+  });
+}
+
 export async function searchPlaces(query: string, signal?: AbortSignal, near?: { lat: number; lng: number } | null): Promise<GoPlace[]> {
   const q = query.trim();
   if (q.length < 2) return [];
   const center = near ?? { lat: 23.78, lng: 90.4 };
+  const savedPromise = loadSheRidesPlaces().then((rows) => matchSaved(rows, q)).catch(() => [] as GoPlace[]);
+  const photonPromise = photonSearch(q, center, signal).catch((err) => {
+    if ((err as Error)?.name === "AbortError") throw err;
+    return [] as GoPlace[];
+  });
+  // A slow staff list or a stuck map server must not hide the other results.
   const [saved, photon] = await Promise.all([
-    loadSheRidesPlaces().then((rows) => matchSaved(rows, q)),
-    photonSearch(q, center, signal).catch((err) => {
-      if ((err as Error)?.name === "AbortError") throw err;
-      return [] as GoPlace[];
-    }),
+    withTimeout(savedPromise, 500, [] as GoPlace[], signal),
+    withTimeout(photonPromise, 1200, [] as GoPlace[], signal),
   ]);
   let rows = [...saved, ...photon];
-  if (!rows.length) rows = await nominatimSearch(q, signal).catch(() => []);
-  if (!rows.length) {
+  if (!rows.length) rows = await withTimeout(nominatimSearch(q, signal).catch(() => [] as GoPlace[]), 1500, [] as GoPlace[], signal);
+  if (!rows.length && !signal?.aborted) {
     const words = q.split(/\s+/).filter(Boolean);
     for (const take of [2, 1]) {
       if (words.length <= take) continue;
       const tail = words.slice(-take).join(" ");
-      const loose = await photonSearch(tail, center, signal).catch(() => [] as GoPlace[]);
+      const loose = await withTimeout(photonSearch(tail, center, signal).catch(() => [] as GoPlace[]), 800, [] as GoPlace[], signal);
       if (loose.length) {
         rows = loose.slice(0, 4).map((row) => ({ ...row, label: `${row.label} (কাছাকাছি)` }));
         break;
@@ -397,17 +425,59 @@ export async function searchPlaces(query: string, signal?: AbortSignal, near?: {
   return rows.filter((row) => !seen.has(row.label) && seen.add(row.label)).slice(0, 7);
 }
 
-export async function reversePlace(lat: number, lng: number): Promise<string> {
+/** Top suggestion, or a geocoded typed address. Null only when nothing in Bangladesh matches. */
+export async function geocodeAddress(query: string, near?: { lat: number; lng: number } | null): Promise<GoPlace | null> {
+  const rows = await searchPlaces(query, undefined, near);
+  return rows[0] ?? null;
+}
+
+const REVERSE_TIMEOUT_MS = 2_500;
+const REVERSE_DEBOUNCE_MS = 400;
+let reverseTimer: ReturnType<typeof setTimeout> | null = null;
+let reverseJob: { lat: number; lng: number; waiters: Array<(label: string) => void> } | null = null;
+
+function coordinateLabel(lat: number, lng: number) {
+  return `আপনার অবস্থান (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+}
+
+async function fetchReverseLabel(lat: number, lng: number, timeoutMs: number) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=en,bn&zoom=17&lat=${lat}&lon=${lng}`;
-    const response = await fetch(url, { headers: { Accept: "application/json" } });
+    const response = await fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal });
     if (!response.ok) throw new Error("reverse failed");
     const row = (await response.json()) as { display_name?: string };
     if (row.display_name) return row.display_name.split(", ").slice(0, 4).join(", ");
   } catch {
-    /* fall through */
+    /* timeout or network: the pin is already on the map */
+  } finally {
+    clearTimeout(timer);
   }
-  return `My location (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+  return coordinateLabel(lat, lng);
+}
+
+/**
+ * Address for a pin. Calls within 400ms share one lookup, and each lookup
+ * gives up after 2.5s so the booking screen never waits on the geocoder.
+ */
+export function reversePlace(lat: number, lng: number, timeoutMs = REVERSE_TIMEOUT_MS): Promise<string> {
+  return new Promise((resolve) => {
+    if (!reverseJob) reverseJob = { lat, lng, waiters: [] };
+    reverseJob.lat = lat;
+    reverseJob.lng = lng;
+    reverseJob.waiters.push(resolve);
+    if (reverseTimer) clearTimeout(reverseTimer);
+    reverseTimer = setTimeout(() => {
+      const job = reverseJob;
+      reverseJob = null;
+      reverseTimer = null;
+      if (!job) return;
+      void fetchReverseLabel(job.lat, job.lng, timeoutMs).then((label) => {
+        for (const waiter of job.waiters) waiter(label);
+      });
+    }, REVERSE_DEBOUNCE_MS);
+  });
 }
 
 export function mapsLink(lat: number, lng: number) {
