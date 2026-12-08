@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BkashNumberCard } from "@/components/go/BkashNumberCard";
 import { EarningsPanel } from "@/components/go/EarningsPanel";
@@ -27,6 +27,7 @@ const SELECT = "*, passenger:profiles!go_rides_passenger_id_fkey(full_name, avat
 export function RiderMode() {
   const router = useRouter();
   const { user } = useAuth();
+  const focusId = useSearchParams().get("request");
   const [online, setOnline] = useState(false);
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [open, setOpen] = useState<RideWithPassenger[]>([]);
@@ -59,6 +60,11 @@ export function RiderMode() {
     setMine((mineResult.data ?? []) as RideWithPassenger[]);
     if (stateResult.data) setOnline(Boolean(stateResult.data.is_online));
   }, [user]);
+
+  useEffect(() => {
+    if (!focusId) return;
+    document.getElementById(`ride-request-${focusId}`)?.scrollIntoView({ block: "center" });
+  }, [focusId, open]);
 
   useEffect(() => {
     void load();
@@ -185,7 +191,7 @@ export function RiderMode() {
         ) : (
           <div className="mb-6 flex flex-col gap-3">
             {open.filter((ride) => ride.kind === "scheduled").map((ride) => (
-              <article key={ride.id} className="card-surface flex flex-col gap-2 border border-[#FFB804]/30 p-4">
+              <article key={ride.id} id={`ride-request-${ride.id}`} className={`card-surface flex flex-col gap-2 border p-4 ${focusId === ride.id ? "border-[#7044f5] ring-2 ring-[#7044f5]" : "border-[#FFB804]/30"}`}>
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#FFB804]">{formatWhen(ride.scheduled_at)}</p>
                 <p className="font-label-lg">{ride.passenger?.full_name ?? "Passenger"} · {formatTaka(ride.fare)}</p>
                 <p className="text-sm text-white/70">{ride.pickup_text}{ride.drop_text ? ` → ${ride.drop_text}` : ""}</p>
@@ -206,7 +212,7 @@ export function RiderMode() {
             {open.filter((ride) => ride.kind !== "scheduled").map((ride) => {
               const away = me && ride.pickup_lat != null && ride.pickup_lng != null ? roadKm(me, { lat: ride.pickup_lat, lng: ride.pickup_lng }) : null;
               return (
-                <article key={ride.id} className="card-surface p-5 flex flex-col gap-3">
+                <article key={ride.id} id={`ride-request-${ride.id}`} className={`card-surface p-5 flex flex-col gap-3 ${focusId === ride.id ? "ring-2 ring-[#7044f5]" : ""}`}>
                   <div className="flex items-center gap-3">
                     <span className="avatar-ring w-11 h-11 rounded-full overflow-hidden shrink-0">
                       <Avatar src={ride.passenger?.avatar_url} alt={ride.passenger?.full_name ?? "Passenger"} size={44} className="w-full h-full" />

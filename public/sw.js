@@ -1,11 +1,130 @@
-// Network-only SheRides PWA service worker.
-// No fetch interception: navigation and API calls always use the network.
-// Old SheRides offline caches are removed during activation.
-self.addEventListener("install", () => self.skipWaiting());
+// SheRides service worker.
+// Takes over immediately on a new deploy, serves HTML from the network first,
+// and shows nearby ride Web Push notifications.
+const CACHE = "sherides-v2";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(self.skipWaiting());
+});
+
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("sherides-")).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim())
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith("sherides-") && key !== CACHE)
+          .map((key) => caches.delete(key)),
+      );
+      await self.clients.claim();
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of windows) {
+        client.postMessage({ type: "sherides-updated" });
+      }
+    })(),
+  );
+});
+
+function bypass(pathname) {
+  return (
+    pathname === "/api" ||
+    pathname.startsWith("/api/") ||
+    pathname === "/auth" ||
+    pathname.startsWith("/auth/") ||
+    pathname === "/login" ||
+    pathname.startsWith("/login/") ||
+    pathname === "/admin-login" ||
+    pathname.startsWith("/admin-login/") ||
+    pathname.startsWith("/_next/")
+  );
+}
+
+function isDocument(request) {
+  if (request.mode === "navigate") return true;
+  const accept = request.headers.get("accept") || "";
+  return accept.includes("text/html");
+}
+
+async function networkFirst(request) {
+  const cache = await caches.open(CACHE);
+  try {
+    const fresh = await fetch(request);
+    if (fresh && fresh.ok && fresh.type === "basic") {
+      await cache.put(request, fresh.clone());
+    }
+    return fresh;
+  } catch {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    return Response.error();
+  }
+}
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
+  if (bypass(url.pathname) || !isDocument(request)) return;
+  event.respondWith(networkFirst(request));
+});
+
+function sameOriginUrl(raw) {
+  try {
+    const url = new URL(raw || "/?flow=partner", self.location.origin);
+    if (url.origin !== self.location.origin) return `${self.location.origin}/?flow=partner`;
+    return url.href;
+  } catch {
+    return `${self.location.origin}/?flow=partner`;
+  }
+}
+
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "নতুন রাইড রিকোয়েস্ট",
+    body: "আপনার ৮ কিমির মধ্যে কেউ রাইড চাইছে। চাপুন, রিকোয়েস্ট খুলবে।",
+    url: "/?flow=partner",
+    tag: "ride-request",
+  };
+  try {
+    if (event.data) payload = { ...payload, ...event.data.json() };
+  } catch {
+    /* keep the Bangla fallback */
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/brand/logo-v2/icon-192.png",
+      badge: "/brand/logo-v2/icon-192.png",
+      tag: payload.tag || "ride-request",
+      renotify: true,
+      data: { url: payload.url || "/?flow=partner" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = sameOriginUrl(event.notification.data && event.notification.data.url);
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of windows) {
+        if (!client.url.startsWith(self.location.origin) || !("navigate" in client) || !("focus" in client)) continue;
+        try {
+          await client.navigate(target);
+          await client.focus();
+          return;
+        } catch {
+          /* open a fresh window below */
+        }
+      }
+      await self.clients.openWindow(target);
+    })(),
   );
 });
