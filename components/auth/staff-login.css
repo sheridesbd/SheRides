@@ -43,6 +43,7 @@
 .sa-pill .sa-dot { width: 7px; height: 7px; border-radius: 50%; background: #7ef0b5; box-shadow: 0 0 10px #7ef0b5; animation: sa-pulse 2.4s ease-in-out infinite; }
 .sa-title { margin: 14px 0 2px; font-size: 1.85rem; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; text-align: center; color: #fff; }
 .sa-sub { margin: 0 0 20px; text-align: center; font-size: 0.95rem; color: rgba(226, 217, 255, 0.72); }
+.sa-hint { margin: -8px 0 0; text-align: center; font-size: 0.82rem; line-height: 1.4; color: rgba(226, 217, 255, 0.62); }
 .sa-label { display: grid; gap: 6px; font-size: 0.82rem; font-weight: 600; color: #e6ddff; }
 .sa-field { position: relative; }
 .sa-input {

@@ -8,8 +8,11 @@ import "./staff-login.css";
 
 type View = "login" | "recover";
 
-/** Admin and moderator sign-in: email + password, with password recovery. */
+/** Admin and moderator sign-in. The page emails a one-time link. Password remains at ?password=1. */
 export function StaffLoginPanel() {
+  const params = useSearchParams();
+  const passwordFallback = params.get("password") === "1";
+  const linkProblem = params.get("link");
   const [view, setView] = useState<View>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,13 +21,34 @@ export function StaffLoginPanel() {
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const linkProblem = useSearchParams().get("link");
 
   function switchView(next: View) {
     setView(next);
     setError(null);
     setNotice(null);
     setPassword("");
+  }
+
+  async function sendLink(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const res = await fetch("/api/auth/staff-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: string; error?: string };
+      if (res.ok && data.ok) setNotice(data.ok);
+      else setError(data.error ?? "Could not send the sign-in link. Try again.");
+    } catch {
+      setError("No connection. Check your internet and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function signIn(event: FormEvent) {
@@ -74,7 +98,7 @@ export function StaffLoginPanel() {
     }
   }
 
-  const recovering = view === "recover";
+  const recovering = passwordFallback && view === "recover";
 
   return (
     <main className="sa-root">
@@ -94,11 +118,17 @@ export function StaffLoginPanel() {
 
           {linkProblem && !recovering && (
             <p className="sa-msg sa-err mb-4" role="alert">
-              <Icon name="block" size={18} /> This private link is no longer valid. Sign in with your email and password.
+              <Icon name="block" size={18} /> {passwordFallback
+                ? "This private link is no longer valid. Sign in with your email and password."
+                : "This private link is no longer valid. Enter your email to get a new sign-in link."}
             </p>
           )}
 
-          <form onSubmit={(e) => void (recovering ? recover(e) : signIn(e))} className="grid gap-4" noValidate={false}>
+          <form
+            onSubmit={(e) => void (recovering ? recover(e) : passwordFallback ? signIn(e) : sendLink(e))}
+            className="grid gap-4"
+            noValidate={false}
+          >
             <label className="sa-label">
               Email
               <span className="sa-field">
@@ -108,7 +138,7 @@ export function StaffLoginPanel() {
                   type="email"
                   name="email"
                   required
-                  autoComplete="username"
+                  autoComplete={passwordFallback ? "username" : "email"}
                   inputMode="email"
                   autoCapitalize="none"
                   spellCheck={false}
@@ -120,7 +150,7 @@ export function StaffLoginPanel() {
               </span>
             </label>
 
-            {!recovering && (
+            {passwordFallback && !recovering && (
               <label className="sa-label">
                 Password
                 <span className="sa-field">
@@ -149,6 +179,10 @@ export function StaffLoginPanel() {
               </label>
             )}
 
+            {!passwordFallback && (
+              <p className="sa-hint">We email a one-time link. It signs you in when you open it.</p>
+            )}
+
             <div aria-live="polite" className="grid gap-3 empty:hidden">
               {error && <p className="sa-msg sa-err" role="alert"><Icon name="block" size={18} /> {error}</p>}
               {notice && <p className="sa-msg sa-good" role="status"><Icon name="mark_email_read" size={18} /> {notice}</p>}
@@ -157,14 +191,24 @@ export function StaffLoginPanel() {
 
             <button type="submit" className={`sa-btn${done ? " sa-ok" : ""}`} disabled={busy || done} aria-busy={busy}>
               {busy ? <span className="sa-spin" aria-hidden="true" /> : done ? <Icon name="check_circle" size={22} filled /> : null}
-              {busy ? (recovering ? "Sending…" : "Signing in…") : done ? "Welcome back" : recovering ? "Send reset link" : (<>Sign In <Icon name="arrow_forward" size={20} /></>)}
+              {busy
+                ? (recovering ? "Sending…" : passwordFallback ? "Signing in…" : "Sending…")
+                : done
+                  ? "Welcome back"
+                  : recovering
+                    ? "Send reset link"
+                    : passwordFallback
+                      ? (<>Sign In <Icon name="arrow_forward" size={20} /></>)
+                      : "Email me a sign-in link"}
             </button>
 
-            <div className="flex justify-center">
-              <button type="button" className="sa-link" onClick={() => switchView(recovering ? "login" : "recover")}>
-                {recovering ? "Back to sign in" : "Forgot password?"}
-              </button>
-            </div>
+            {passwordFallback && (
+              <div className="flex justify-center">
+                <button type="button" className="sa-link" onClick={() => switchView(recovering ? "login" : "recover")}>
+                  {recovering ? "Back to sign in" : "Forgot password?"}
+                </button>
+              </div>
+            )}
           </form>
         </section>
         <p className="sa-foot">© 2026 SheRides Bangladesh</p>

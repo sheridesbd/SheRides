@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-const SENT = "If this email has SheRides admin or moderator access, a login link is on its way. Check the inbox (and Spam).";
+const SENT = "If this email is registered as staff, a link has been sent";
 
 // Light per-instance throttle on top of Supabase's own email limits.
 const recent = new Map<string, number>();
@@ -27,14 +27,18 @@ export async function POST(request: Request) {
 
   const last = recent.get(email) ?? 0;
   if (Date.now() - last < 60_000) {
-    return NextResponse.json({ error: "A link was just sent. Wait a minute before asking again." }, { status: 429 });
+    // Same reply as a first request, so a repeat does not reveal whether the email is staff.
+    return NextResponse.json({ ok: SENT });
   }
   recent.set(email, Date.now());
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const admin = createAdminClient();
-  if (!url || !anon || !admin) return NextResponse.json({ error: "Login is not configured on the server." }, { status: 500 });
+  if (!url || !anon || !admin) {
+    recent.delete(email);
+    return NextResponse.json({ error: "Login is not configured on the server." }, { status: 500 });
+  }
 
   try {
     const user = await findAuthUserByEmail(admin, email);
@@ -49,13 +53,16 @@ export async function POST(request: Request) {
       options: { shouldCreateUser: false, emailRedirectTo: `${SITE_URL}/auth/callback?next=staff` },
     });
     if (error) {
-      const text = /rate|limit|seconds/i.test(error.message)
-        ? "Too many login emails right now. Wait a few minutes and try again."
-        : error.message;
-      return NextResponse.json({ error: text }, { status: 429 });
+      const limited = /rate|limit|seconds/i.test(error.message);
+      if (!limited) recent.delete(email);
+      return NextResponse.json(
+        { error: limited ? "Too many login emails right now. Wait a few minutes and try again." : "Could not send the login link. Try again." },
+        { status: 429 },
+      );
     }
     return NextResponse.json({ ok: SENT });
   } catch {
+    recent.delete(email);
     return NextResponse.json({ error: "Could not send the login link. Try again." }, { status: 500 });
   }
 }

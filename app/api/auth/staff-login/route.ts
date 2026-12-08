@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 const REJECTED = "Incorrect email or password.";
 
 /**
+ * Hidden fallback for staff who cannot use the emailed link (/admin-login?password=1).
  * Staff (admin / moderator) sign-in with email and password.
  * The password is checked with a throw-away client; a session cookie is created ONLY when the
  * account's role in the database is admin or moderator. Passengers and riders never get a session here.
