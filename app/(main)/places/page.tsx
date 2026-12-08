@@ -76,7 +76,7 @@ export default function PlacesPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-5 sm:px-6 sm:py-8">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3 py-3 sm:px-4 sm:py-4">
       <header>
         <Logo variant="badge" height={36} />
         <h1 className="text-2xl font-bold">{t("places.title")}</h1>
@@ -100,7 +100,7 @@ export default function PlacesPage() {
       </section>
 
       <section className="flex flex-col gap-2">
-        {places.length === 0 && <p className="card-surface p-6 text-center text-sm text-white/70">{t("places.empty")}</p>}
+        {places.length === 0 && <p className="card-surface p-4 text-center text-sm text-white/70">{t("places.empty")}</p>}
         {places.map((place) => (
           <article key={place.id} className="card-surface flex items-center gap-3 p-4">
             <Icon name={place.slot === "home" ? "home" : place.slot === "work" ? "work" : "bookmark"} className="text-[#ddb7ff]" />
@@ -115,7 +115,7 @@ export default function PlacesPage() {
         ))}
       </section>
 
-      <section className="card-surface p-5">
+      <section className="card-surface p-3">
         <h2 className="text-lg font-bold">{t("places.favourites")}</h2>
         {favourites.length === 0 ? (
           <p className="mt-2 text-sm text-white/70">{t("places.favouritesEmpty")}</p>

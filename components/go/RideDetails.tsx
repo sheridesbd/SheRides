@@ -41,7 +41,7 @@ function PersonPhoto({ url, fallback, name }: { url: string | null; fallback: st
         <img src={url} alt={name} className="h-full w-full object-cover" />
       </button>
       {big && (
-        <button type="button" onClick={() => setBig(false)} className="fixed inset-0 z-[1100] grid place-items-center bg-black/80 p-6" aria-label="Close photo">
+        <button type="button" onClick={() => setBig(false)} className="fixed inset-0 z-[1100] grid place-items-center bg-black/80 p-4" aria-label="Close photo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={url} alt={name} className="max-h-[80vh] max-w-full rounded-3xl object-contain" />
         </button>
@@ -185,13 +185,13 @@ export function RideDetails({ id }: { id: string }) {
 
   if (loadError) {
     return (
-      <div className="max-w-xl mx-auto px-container-margin-mobile py-10">
+      <div className="max-w-xl mx-auto px-container-margin-mobile py-6">
         <BackLink href="/?flow=ride" label="Book a Ride" className="mb-4" />
-        <p className="card-surface p-6 font-body-sm text-error">{loadError}</p>
+        <p className="card-surface p-4 font-body-sm text-error">{loadError}</p>
       </div>
     );
   }
-  if (!ride) return <div className="max-w-xl mx-auto px-container-margin-mobile py-10"><div className="skeleton h-80" /></div>;
+  if (!ride) return <div className="max-w-xl mx-auto px-container-margin-mobile py-6"><div className="skeleton h-80" /></div>;
 
   const stepIndex = ride.status === "cancelled" ? -1 : STEPS.indexOf(ride.status as (typeof STEPS)[number]);
   const riderAway =
@@ -202,16 +202,16 @@ export function RideDetails({ id }: { id: string }) {
   const alreadyRated = isPassenger ? ride.rider_rating != null : ride.passenger_rating != null;
 
   return (
-    <div className="w-full max-w-xl mx-auto px-container-margin-mobile lg:px-0 py-8 flex flex-col gap-5">
+    <div className="w-full max-w-xl mx-auto px-container-margin-mobile lg:px-0 py-4 flex flex-col gap-3">
       <BackLink href={isRider ? "/?flow=partner" : "/?flow=ride"} label="Book a Ride" />
 
-      <header className="rounded-[24px] p-6 text-white bg-gradient-to-br from-[#14163a] via-[#4c45c4] to-[#16708a] shadow-xl">
+      <header className="rounded-[20px] p-4 text-white bg-gradient-to-br from-[#14163a] via-[#4c45c4] to-[#16708a] shadow-xl">
         <p className="font-label-caps text-label-caps opacity-80">{KIND_LABEL[ride.kind].toUpperCase()} · {ride.kind === "now" ? "NOW" : formatWhen(ride.scheduled_at)}</p>
-        <h1 className="font-display-lg text-[30px] font-bold leading-tight mt-1 flex items-center gap-2">
+        <h1 className="text-2xl font-bold leading-tight mt-1 flex items-center gap-2">
           {ride.status === "requested" && <span className="w-3 h-3 rounded-full bg-white animate-pulse" />}
           {RIDE_STATUS_LABEL[ride.status]}
         </h1>
-        <p className="font-headline-md text-[22px] mt-1">{formatTaka(ride.fare)} · {ride.payment_method === "bkash" ? "bKash" : ride.payment_method === "nagad" ? "Nagad" : "Cash"}</p>
+        <p className="text-lg font-semibold mt-1">{formatTaka(ride.fare)} · {ride.payment_method === "bkash" ? "bKash" : ride.payment_method === "nagad" ? "Nagad" : "Cash"}</p>
         {stepIndex >= 0 && (
           <div className="mt-4 grid grid-cols-4 gap-1.5">
             {STEPS.map((step, i) => (
@@ -222,7 +222,7 @@ export function RideDetails({ id }: { id: string }) {
       </header>
 
       {ride.status !== "completed" && ride.status !== "cancelled" && (
-        <div className="h-[200px]">
+        <div className="h-[150px]">
           <RideMap
             showMe={ride.status === "requested" || active}
             pickup={ride.pickup_lat != null && ride.pickup_lng != null ? { label: ride.pickup_text, lat: ride.pickup_lat, lng: ride.pickup_lng } : null}
@@ -237,7 +237,7 @@ export function RideDetails({ id }: { id: string }) {
       )}
 
       {isPassenger && secret && active && (
-        <div className="card-surface p-5 flex items-center gap-4">
+        <div className="card-surface p-3 flex items-center gap-4">
           <div className="flex-1">
             <p className="font-label-caps text-label-caps text-tertiary">YOUR RIDE PIN</p>
             <p className="font-display-lg text-[40px] tracking-[0.3em] font-bold text-accent-magenta">{secret.pin}</p>
@@ -273,7 +273,7 @@ export function RideDetails({ id }: { id: string }) {
         </div>
       )}
 
-      <div className="card-surface p-5 flex flex-col gap-3 font-body-sm">
+      <div className="card-surface p-3 flex flex-col gap-3 font-body-sm">
         <div className="flex gap-3 items-start">
           <Icon name="trip_origin" className="text-green-600" />
           <div className="flex-1">
@@ -367,7 +367,7 @@ export function RideDetails({ id }: { id: string }) {
       )}
 
       {isRider && ride.status === "accepted" && (
-        <div className="card-surface p-5 flex flex-col gap-3">
+        <div className="card-surface p-3 flex flex-col gap-3">
           <p className="font-label-lg">Reached the passenger? Ask for her 4-digit PIN.</p>
           <input
             value={pin}

@@ -31,7 +31,7 @@ function ApplyCard({ role, app }: { role: GoRole; app: GoApplication | undefined
   const rider = role === "rider";
   const status = app?.status;
   return (
-    <div className="card-surface p-6 flex flex-col gap-3">
+    <div className="card-surface p-4 flex flex-col gap-3">
       <div className="flex items-center gap-3">
         <span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#8b7cf8] to-[#14b8c4] text-white flex items-center justify-center">
           <Icon name={rider ? "sports_motorsports" : "hail"} filled />
@@ -117,7 +117,7 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
       {error && <p className="card-surface p-4 font-body-sm text-error">{error}</p>}
       {apps === null && <div className="skeleton h-40" />}
       {active && tab === "book" && (
-        <Link href={`/?flow=ride&trip=${active.id}`} className="card-surface card-hover p-5 flex items-center gap-4 border-2 border-accent-magenta">
+        <Link href={`/?flow=ride&trip=${active.id}`} className="card-surface card-hover p-3 flex items-center gap-4 border-2 border-accent-magenta">
           <span className="w-3 h-3 rounded-full bg-accent-magenta animate-pulse" />
           <div className="flex-1 min-w-0">
             <p className="font-label-lg">Your ride: {RIDE_STATUS_LABEL[active.status]}</p>
@@ -131,14 +131,14 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
 
   if (tab === "rider") {
     return (
-      <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-4 px-4 py-5 sm:px-6 sm:py-8">
+      <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3 px-3 py-3 sm:px-4 sm:py-4">
         <h1 className="text-2xl font-bold">Rider Mode</h1>
         {notices}
         {apps && canRide && <RiderPhonePrompt />}
         {apps && canRide && <RiderMode />}
         {apps && canRide && <PasswordCard />}
         {apps && !canRide && (
-          <section className="card-surface p-5 flex items-start gap-3" aria-label="bKash number locked">
+          <section className="card-surface p-3 flex items-start gap-3" aria-label="bKash number locked">
             <Icon name="account_balance_wallet" />
             <div>
               <p className="font-label-lg">Your bKash number</p>
@@ -146,7 +146,7 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
             </div>
           </section>
         )}
-        {apps && !canRide && (rider ? <ApplyCard role="rider" app={rider} /> : <div className="card-surface p-6"><RiderStart /></div>)}
+        {apps && !canRide && (rider ? <ApplyCard role="rider" app={rider} /> : <div className="card-surface p-4"><RiderStart /></div>)}
       </div>
     );
   }

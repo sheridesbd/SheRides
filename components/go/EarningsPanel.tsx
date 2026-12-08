@@ -37,7 +37,7 @@ export function EarningsPanel() {
   ] as const;
 
   return (
-    <section className="card-surface p-5" aria-label={t("earnings.title")}>
+    <section className="card-surface p-3" aria-label={t("earnings.title")}>
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-lg font-bold">{t("earnings.title")}</h3>
         <p className="text-sm text-white/60">{summary.completed} completed</p>

@@ -75,12 +75,12 @@ const config: Config = {
         full: "9999px",
       },
       spacing: {
-        "section-gap": "64px",
-        gutter: "24px",
-        "container-margin-mobile": "24px",
-        "component-gap": "16px",
+        "section-gap": "32px",
+        gutter: "16px",
+        "container-margin-mobile": "16px",
+        "component-gap": "12px",
         base: "8px",
-        "container-margin-desktop": "80px",
+        "container-margin-desktop": "40px",
       },
       fontFamily: {
         "body-lg": ["var(--font-inter)", "Inter", "sans-serif"],

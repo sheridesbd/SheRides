@@ -59,7 +59,7 @@ export function BkashPay({ rideId, fare, isRider, refreshKey }: { rideId: string
   const claimed = info.payment_status === "claimed";
 
   return (
-    <section className="card-surface p-5 flex flex-col gap-3" aria-label="bKash payment">
+    <section className="card-surface p-3 flex flex-col gap-3" aria-label="bKash payment">
       <div className="flex items-center gap-2">
         <span className="sr-tile sr-tile-pink"><Icon name="account_balance_wallet" size={18} /></span>
         <p className="font-label-lg flex-1">bKash payment · {formatTaka(fare)}</p>

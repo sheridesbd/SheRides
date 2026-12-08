@@ -37,7 +37,7 @@ export async function RideSettings() {
   const input = "mt-1 w-full rounded-lg border border-surface-border bg-surface p-2";
   return (
     <div className="my-6 grid gap-4 lg:grid-cols-2">
-      <section className="card-surface p-5">
+      <section className="card-surface p-3">
         <h2 className="mb-3 text-lg font-bold">Insurance</h2>
         {insurance.error ? <p>Insurance settings could not be loaded.</p> : (
           <form action={saveInsurance} className="grid gap-3">
@@ -49,7 +49,7 @@ export async function RideSettings() {
           </form>
         )}
       </section>
-      <section className="card-surface p-5">
+      <section className="card-surface p-3">
         <h2 className="mb-3 text-lg font-bold">Promotions</h2>
         {promotions.error && <p>Promotion data could not be loaded.</p>}
         {!promotions.error && !promotions.data?.length && <p>No promotion codes.</p>}

@@ -21,7 +21,7 @@ export async function RideReport({ start, end }: { start?: string; end?: string 
   const { data, error } = await supabase.rpc("admin_ride_report", { p_start: from, p_end: to });
 
   return (
-    <section className="card-surface mb-6 p-5" aria-labelledby="ride-report-title">
+    <section className="card-surface mb-6 p-3" aria-labelledby="ride-report-title">
       <h2 id="ride-report-title" className="mb-3 text-lg font-bold">Ride and Captain Report</h2>
       <form action="/admin" className="flex flex-wrap items-end gap-3">
         <label>From <input className="block rounded-lg border border-surface-border bg-surface p-2" name="start" type="date" required defaultValue={from} /></label>

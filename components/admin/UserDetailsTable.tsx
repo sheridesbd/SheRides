@@ -85,7 +85,7 @@ export function UserDetailsTable({ users }: { users: AdminUserDetailRow[] }) {
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={9} className="px-4 py-10 text-center font-body-sm text-tertiary">No riders match this search.</td></tr>
+                <tr><td colSpan={9} className="px-4 py-6 text-center font-body-sm text-tertiary">No riders match this search.</td></tr>
               )}
             </tbody>
           </table>
@@ -94,7 +94,7 @@ export function UserDetailsTable({ users }: { users: AdminUserDetailRow[] }) {
 
       {selected && (
         <div className="fixed inset-0 z-[90] bg-black/50 flex justify-end" onClick={() => setSelected(null)}>
-          <aside className="h-full w-full max-w-md bg-surface-container-lowest p-6 overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <aside className="h-full w-full max-w-md bg-surface-container-lowest p-4 overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h2 className="font-headline-md text-headline-md">User Details</h2>

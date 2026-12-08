@@ -32,15 +32,15 @@ export default async function AdminVerificationsPage() {
         <p className="mb-4 text-error font-body-sm">{usersError ?? error}</p>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter mb-8">
-        <div className="bg-surface-container-lowest text-on-surface rounded-xl shadow-premium border border-surface-border p-6">
+        <div className="bg-surface-container-lowest text-on-surface rounded-xl shadow-premium border border-surface-border p-4">
           <p className="font-display-lg text-[36px]">{pendingMembers.length}</p>
           <p className="font-label-caps text-label-caps text-tertiary">Waiting for approval</p>
         </div>
-        <div className="bg-surface-container-lowest text-on-surface rounded-xl shadow-premium border border-surface-border p-6">
+        <div className="bg-surface-container-lowest text-on-surface rounded-xl shadow-premium border border-surface-border p-4">
           <p className="font-display-lg text-[36px]">{approved.length}</p>
           <p className="font-label-caps text-label-caps text-tertiary">Documents approved</p>
         </div>
-        <div className="bg-surface-container-lowest text-on-surface rounded-xl shadow-premium border border-surface-border p-6">
+        <div className="bg-surface-container-lowest text-on-surface rounded-xl shadow-premium border border-surface-border p-4">
           <p className="font-display-lg text-[36px]">{rejected.length}</p>
           <p className="font-label-caps text-label-caps text-tertiary">Documents rejected</p>
         </div>

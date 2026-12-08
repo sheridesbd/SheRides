@@ -22,7 +22,7 @@ export function StaffCard({ staff }: { staff: Staff[] }) {
     });
 
   return (
-    <section className="card-surface p-5 mb-section-gap flex flex-col gap-4" aria-label="Admins and moderators">
+    <section className="card-surface p-3 mb-section-gap flex flex-col gap-4" aria-label="Admins and moderators">
       <div>
         <h2 className="font-headline-md text-[20px] font-bold">Admins &amp; moderators</h2>
         <p className="font-body-sm text-secondary">

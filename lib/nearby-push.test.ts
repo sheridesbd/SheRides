@@ -123,4 +123,12 @@ test("service worker updates itself and does not cache api or auth", () => {
   assert.match(sw, /নতুন রাইড রিকোয়েস্ট/);
   const register = readFileSync(new URL("../components/pwa/RegisterSW.tsx", import.meta.url), "utf8");
   assert.match(register, /নতুন version এসেছে/);
+  const profile = readFileSync(new URL("../components/profile/ProfileView.tsx", import.meta.url), "utf8");
+  assert.match(profile, /EnableNotifications/);
+  const enable = readFileSync(new URL("../components/pwa/EnableNotifications.tsx", import.meta.url), "utf8");
+  assert.match(enable, /Notification চালু করুন/);
+  const css = readFileSync(new URL("../components/public-app/public-app.css", import.meta.url), "utf8");
+  assert.match(css, /\.public-action \{ justify-content: flex-start; min-height: 48px/);
+  assert.match(css, /\.admin-link \{[\s\S]*min-height: 44px/);
+  assert.match(css, /\.sr-segment-btn \{[\s\S]*min-height: 44px/);
 });

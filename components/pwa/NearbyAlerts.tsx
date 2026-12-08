@@ -2,39 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { createClient } from "@/lib/supabase/client";
+import {
+  canUseWebPush,
+  enableNearbyAlerts,
+  iosNeedsHomeScreen,
+  loadPublicKey,
+  notificationPermission,
+  saveLocation,
+  saveSubscription,
+} from "@/lib/nearby-enable";
 
 const DISMISS = "sherides-nearby-prompt-dismissed";
 const SAVE_EVERY_MS = 45_000;
-
-function urlBase64ToUint8Array(base64String: string) {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = atob(base64);
-  const bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
-  return bytes;
-}
-
-function iosNeedsHomeScreen() {
-  const ua = navigator.userAgent || "";
-  const touchMac = navigator.maxTouchPoints > 1 && /Macintosh|Mac OS X/i.test(ua);
-  const ios = /iPhone|iPad|iPod/i.test(ua) || touchMac;
-  if (!ios) return false;
-  const standalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
-  return !standalone;
-}
-
-function canUseWebPush() {
-  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-}
-
-function notificationPermission() {
-  if (!("Notification" in window)) return "unsupported" as const;
-  return Notification.permission;
-}
 
 async function permissionState(name: "geolocation" | "notifications") {
   try {
@@ -46,51 +25,6 @@ async function permissionState(name: "geolocation" | "notifications") {
   }
 }
 
-async function loadPublicKey() {
-  try {
-    const res = await fetch("/api/push/config", { cache: "no-store" });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { publicKey?: unknown };
-    return typeof data.publicKey === "string" && data.publicKey.length > 0 ? data.publicKey : null;
-  } catch {
-    return null;
-  }
-}
-
-async function saveLocation(userId: string, lat: number, lng: number) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-  const supabase = createClient();
-  if (!supabase) return;
-  await supabase.from("user_last_locations").upsert({ user_id: userId, lat, lng }, { onConflict: "user_id" });
-}
-
-async function saveSubscription(userId: string, applicationServerKey: string) {
-  const registration = await navigator.serviceWorker.ready;
-  const existing = await registration.pushManager.getSubscription();
-  const subscription =
-    existing ??
-    (await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(applicationServerKey),
-    }));
-  const json = subscription.toJSON();
-  const endpoint = json.endpoint ?? "";
-  const p256dh = json.keys?.p256dh ?? "";
-  const auth = json.keys?.auth ?? "";
-  if (!endpoint || !p256dh || !auth) return;
-  await fetch("/api/push/subscription", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ endpoint, p256dh, auth }),
-  }).catch(() => undefined);
-  const supabase = createClient();
-  if (!supabase) return;
-  await supabase.from("push_subscriptions").upsert(
-    { user_id: userId, endpoint, p256dh, auth },
-    { onConflict: "user_id,endpoint" },
-  );
-}
-
 export function NearbyAlerts() {
   const { user, loading } = useAuth();
   const userId = user?.id ?? null;
@@ -98,7 +32,6 @@ export function NearbyAlerts() {
   const [hint, setHint] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const publicKey = useRef<string | null>(null);
   const watchId = useRef(0);
   const lastSave = useRef(0);
 
@@ -124,6 +57,15 @@ export function NearbyAlerts() {
   }, [userId]);
 
   useEffect(() => {
+    function onWatch() {
+      lastSave.current = 0;
+      startWatch();
+    }
+    window.addEventListener("sherides-location-watch", onWatch);
+    return () => window.removeEventListener("sherides-location-watch", onWatch);
+  }, [startWatch]);
+
+  useEffect(() => {
     if (loading) return;
     const preview =
       process.env.NODE_ENV === "development" && new URLSearchParams(window.location.search).get("pushPreview") === "1";
@@ -144,7 +86,6 @@ export function NearbyAlerts() {
         const ios = iosNeedsHomeScreen();
         const key = await loadPublicKey();
         if (cancelled) return;
-        publicKey.current = key;
         const geo = await permissionState("geolocation");
         const notes = notificationPermission();
         if (cancelled) return;
@@ -185,31 +126,15 @@ export function NearbyAlerts() {
     }
     setBusy(true);
     setMessage(null);
-    try {
-      if (publicKey.current && canUseWebPush()) {
-        const permission = await Notification.requestPermission();
-        if (permission === "granted") await saveSubscription(userId, publicKey.current);
-      }
-      if (navigator.geolocation) {
-        await new Promise<void>((resolve) => {
-          navigator.geolocation.getCurrentPosition(
-            (pos) => {
-              lastSave.current = 0;
-              void saveLocation(userId, pos.coords.latitude, pos.coords.longitude);
-              startWatch();
-              resolve();
-            },
-            () => resolve(),
-            { enableHighAccuracy: true, maximumAge: 0, timeout: 15_000 },
-          );
-        });
-      }
+    const result = await enableNearbyAlerts(userId);
+    if (result.ok) {
+      lastSave.current = 0;
+      startWatch();
       dismiss();
-    } catch {
-      setMessage("অনুমতি নেওয়া যায়নি। একটু পরে আবার চেষ্টা করুন।");
-    } finally {
-      setBusy(false);
+    } else {
+      setMessage(result.message);
     }
+    setBusy(false);
   }
 
   if (!open) return null;

@@ -5,7 +5,7 @@
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
   background:
     radial-gradient(60rem 36rem at 50% -10%, rgba(167, 139, 250, 0.22), transparent 60%),
     radial-gradient(40rem 30rem at 100% 100%, rgba(124, 92, 255, 0.14), transparent 60%),
@@ -13,11 +13,11 @@
     var(--sa-bg);
   color: #f5f0ff;
 }
-.sa-wrap { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.sa-wrap { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .sa-card {
   position: relative;
   width: 100%;
-  padding: 28px 24px 24px;
+  padding: 16px 16px 14px;
   border-radius: 28px;
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.025) 55%, rgba(167, 139, 250, 0.06));
   border: 1px solid rgba(255, 255, 255, 0.13);
@@ -41,12 +41,12 @@
   color: #d8ccff; background: rgba(167, 139, 250, 0.12); border: 1px solid rgba(167, 139, 250, 0.35);
 }
 .sa-pill .sa-dot { width: 7px; height: 7px; border-radius: 50%; background: #7ef0b5; box-shadow: 0 0 10px #7ef0b5; animation: sa-pulse 2.4s ease-in-out infinite; }
-.sa-title { margin: 14px 0 2px; font-size: 1.85rem; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; text-align: center; color: #fff; }
-.sa-sub { margin: 0 0 20px; text-align: center; font-size: 0.95rem; color: rgba(226, 217, 255, 0.72); }
+.sa-title { margin: 8px 0 2px; font-size: 1.5rem; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; text-align: center; color: #fff; }
+.sa-sub { margin: 0 0 12px; text-align: center; font-size: 0.95rem; color: rgba(226, 217, 255, 0.72); }
 .sa-label { display: grid; gap: 6px; font-size: 0.82rem; font-weight: 600; color: #e6ddff; }
 .sa-field { position: relative; }
 .sa-input {
-  width: 100%; height: 52px; padding: 0 48px 0 44px; border-radius: 16px; font-size: 16px; color: #fff;
+  width: 100%; height: 48px; padding: 0 48px 0 44px; border-radius: 14px; font-size: 16px; color: #fff;
   background: rgba(7, 4, 11, 0.55); border: 1px solid rgba(255, 255, 255, 0.14);
   transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
 }
@@ -59,7 +59,7 @@
 .sa-eye:hover { color: #fff; background: rgba(167, 139, 250, 0.15); }
 .sa-eye:focus-visible, .sa-link:focus-visible, .sa-btn:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 3px; }
 .sa-btn {
-  position: relative; overflow: hidden; width: 100%; height: 54px; border: 0; border-radius: 16px; cursor: pointer;
+  position: relative; overflow: hidden; width: 100%; height: 48px; border: 0; border-radius: 14px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   font-size: 1rem; font-weight: 800; letter-spacing: 0.01em; color: #1a0f33;
   background: linear-gradient(135deg, #ddd3ff 0%, #a78bfa 48%, #8b6cf6 100%);
@@ -83,5 +83,5 @@
 @keyframes sa-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes sa-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 @keyframes sa-rot { to { transform: rotate(360deg); } }
-@media (max-width: 380px) { .sa-card { padding: 22px 16px 18px; border-radius: 24px; } .sa-title { font-size: 1.6rem; } }
+@media (max-width: 380px) { .sa-card { padding: 14px 12px 12px; border-radius: 20px; } .sa-title { font-size: 1.35rem; } }
 @media (prefers-reduced-motion: reduce) { .sa-card, .sa-logo, .sa-msg, .sa-pill .sa-dot, .sa-btn::after { animation: none; transition: none; } .sa-spin { animation-duration: 2s; } }

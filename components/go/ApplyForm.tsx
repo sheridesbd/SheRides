@@ -120,7 +120,7 @@ function StepHeading({ n, title, sub }: { n: number; title: string; sub: string 
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="card-surface p-6 flex flex-col gap-4">
+    <section className="card-surface p-4 flex flex-col gap-4">
       <h2 className="font-headline-md text-[20px] font-bold">{title}</h2>
       {children}
     </section>
@@ -269,7 +269,7 @@ export function ApplyForm({ role }: { role: GoRole }) {
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto px-container-margin-mobile lg:px-0 py-10">
+    <div className="w-full max-w-2xl mx-auto px-container-margin-mobile lg:px-0 py-6">
 
       <p className="font-label-caps text-label-caps text-accent-magenta mb-2">WOMEN-ONLY VERIFICATION</p>
       <h1 className="font-headline-xl text-headline-xl mb-2">
@@ -280,7 +280,7 @@ export function ApplyForm({ role }: { role: GoRole }) {
         {role === "rider" ? "carry passengers" : "book a ride"}. Your documents are stored privately and only admins can see them.
       </p>
 
-      <form id="go-apply-form" onSubmit={(event) => void submit(event)} className="flex flex-col gap-5 pb-36 lg:pb-32">
+      <form id="go-apply-form" onSubmit={(event) => void submit(event)} className="flex flex-col gap-3 pb-36 lg:pb-32">
         <Section title="1. Your identity">
           <input value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={80} placeholder="Full name (as on NID)" className={field} />
           <input value={nid} onChange={(e) => setNid(e.target.value.replace(/\D/g, "").slice(0, 17))} inputMode="numeric" placeholder="NID number" className={field} />
@@ -331,7 +331,7 @@ export function ApplyForm({ role }: { role: GoRole }) {
           </Section>
         )}
 
-        <label className="card-surface p-5 flex items-start gap-3 cursor-pointer">
+        <label className="card-surface p-3 flex items-start gap-3 cursor-pointer">
           <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} className="mt-1 h-5 w-5 accent-[#6c5ce7]" />
           <span className="font-body-sm">
             I confirm I am a woman and these documents are mine. I understand that a false application, or letting anyone else use my account,

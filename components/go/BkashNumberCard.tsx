@@ -49,7 +49,7 @@ export function BkashNumberCard() {
   const show = editing || !saved;
 
   return (
-    <section className="card-surface p-5 flex flex-col gap-3" aria-label="My bKash number">
+    <section className="card-surface p-3 flex flex-col gap-3" aria-label="My bKash number">
       <div className="flex items-center gap-2">
         <span className="sr-tile sr-tile-pink"><Icon name="account_balance_wallet" size={18} /></span>
         <div className="flex-1">

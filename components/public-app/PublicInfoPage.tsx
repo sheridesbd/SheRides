@@ -25,19 +25,19 @@ export function PublicInfoPage({
   children: ReactNode;
 }) {
   return (
-    <main className="panda-app-bg min-h-dvh px-4 py-8 text-on-surface sm:px-6 sm:py-12">
-      <article className="sherides-card mx-auto w-full max-w-3xl break-words p-5 sm:p-8">
+    <main className="panda-app-bg min-h-dvh px-3 py-4 text-on-surface sm:px-4 sm:py-6">
+      <article className="sherides-card mx-auto w-full max-w-3xl break-words p-4 sm:p-5">
         <Link
           href="/"
           aria-label="SheRides home"
           className="inline-block max-w-full rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFB804]"
         >
-          <Logo variant="lockup" height={88} priority />
+          <Logo variant="lockup" height={64} priority />
         </Link>
-        <p className="mt-6 font-label-caps text-label-caps text-primary">{kicker}</p>
-        <h1 className="mt-2 font-headline-xl text-[1.75rem] leading-tight text-on-surface sm:text-headline-xl">{title}</h1>
-        <div className="mt-5 flex flex-col gap-5 font-body-md text-secondary">{children}</div>
-        <p className="mt-8 font-body-sm text-secondary">Last updated November 19, 2026.</p>
+        <p className="mt-3 font-label-caps text-label-caps text-primary">{kicker}</p>
+        <h1 className="mt-1 text-2xl font-semibold leading-tight text-on-surface">{title}</h1>
+        <div className="mt-3 flex flex-col gap-3 text-sm leading-relaxed text-secondary">{children}</div>
+        <p className="mt-4 font-body-sm text-secondary">Last updated November 19, 2026.</p>
         <nav aria-label="Site information" className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
           <Link className={infoLinkClass} href="/">
             Home

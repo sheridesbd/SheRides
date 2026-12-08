@@ -103,7 +103,7 @@ export function RideChat({
   if (unavailable || (!canSend && messages.length === 0)) return null;
 
   return (
-    <section aria-label={`Messages with ${otherName}`} className="card-surface p-5 flex flex-col gap-3">
+    <section aria-label={`Messages with ${otherName}`} className="card-surface p-3 flex flex-col gap-3">
       <h2 className="font-label-lg flex items-center gap-2">
         <Icon name="chat" className="text-accent-magenta" /> Message {otherName}
       </h2>
