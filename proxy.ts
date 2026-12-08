@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { captainApplicationPath, captainPendingPath } from "./lib/captain-onboarding";
 import { isApprovedProfile } from "./lib/profile";
+import { persistentCookie } from "./lib/session-cookie";
 
 const PUBLIC_PATHS = new Set([
   "/",
@@ -24,6 +25,7 @@ const PUBLIC_PATHS = new Set([
   "/api/keep-alive",
   "/api/version",
   "/api/join",
+  "/api/member",
 ]);
 const AUTH_ONLY_PATHS = new Set(["/verification", "/pending-approval", "/verify-phone"]);
 const PUBLIC_METADATA_PATHS = new Set([
@@ -81,7 +83,7 @@ export async function proxy(request: NextRequest) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
         cookiesToSet.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options)
+          response.cookies.set(name, value, persistentCookie(value, options))
         );
       },
     },

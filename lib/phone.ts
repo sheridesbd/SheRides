@@ -47,3 +47,17 @@ export function formatBdPhoneDisplay(normalized: string): string {
   }
   return normalized;
 }
+
+/** 8801XXXXXXXXX → 01XXXXXXXXX, the form riders already know. */
+export function localBdPhone(normalized: string): string {
+  return /^8801\d{9}$/.test(normalized) ? normalized.slice(2) : normalized;
+}
+
+/** Shared inline message for the rider and partner number field. Null means the number is usable. */
+export function memberPhoneError(input: string): string | null {
+  if (!input.trim()) return "মোবাইল নম্বর দিন। / Enter your mobile number.";
+  if (!normalizeBdPhone(input)) {
+    return "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)। / Enter a valid mobile number (01XXXXXXXXX).";
+  }
+  return null;
+}

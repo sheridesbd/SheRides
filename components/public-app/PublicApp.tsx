@@ -84,7 +84,7 @@ export function PublicApp() {
         <Link className="public-back" href={back}><Icon name="arrow_back" size={18} /> Back</Link>
         {loading ? <p role="status">Loading…</p> : !user ? (
           <MemberGate key={flow} title={flow === "partner" ? "Become a Partner" : "Take a Ride"}>
-            {(phone) => (flow === "partner" ? <RiderJoin phone={phone} /> : <PassengerJoin phone={phone} />)}
+            {(phone, changeNumber) => (flow === "partner" ? <RiderJoin phone={phone} onChangeNumber={changeNumber} /> : <PassengerJoin phone={phone} onChangeNumber={changeNumber} />)}
           </MemberGate>
         ) : !approved && flow === "partner" ? (
           step === "apply" ? <ApplyForm key="rider" role="rider" /> : <GoHub key={`partner:${params.get("submitted") ?? ""}`} flow="partner" />
