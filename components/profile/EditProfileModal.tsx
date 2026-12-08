@@ -134,10 +134,10 @@ export function EditProfileModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-deep-charcoal/40 backdrop-blur-sm p-0 sm:p-6 animate-fade-in">
+    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-deep-charcoal/40 backdrop-blur-sm p-0 sm:p-4 animate-fade-in">
       <button type="button" className="absolute inset-0" aria-label="Close" onClick={onClose} />
       <form
-        className="relative w-full max-w-lg bg-surface-container-lowest rounded-t-xl sm:rounded-xl shadow-premium-hover p-6 max-h-[90vh] overflow-y-auto animate-scale-in"
+        className="relative w-full max-w-lg bg-surface-container-lowest rounded-t-xl sm:rounded-xl shadow-premium-hover p-4 max-h-[90vh] overflow-y-auto animate-scale-in"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);

@@ -16,7 +16,7 @@ export function TopNav() {
     <header className="panda-topnav fixed top-0 w-full z-50 flex justify-between items-center px-gutter py-base shadow-nav">
       <div className="flex items-center gap-gutter">
         <Link href="/go" aria-label="SheRides home">
-          <Logo variant="mark" height={56} priority />
+          <Logo variant="mark" height={40} priority />
         </Link>
       </div>
       <div className="flex items-center gap-1 sm:gap-4 shrink-0">

@@ -144,9 +144,9 @@ export function RiderMode() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3">
       <BkashNumberCard />
-      <div className="card-surface p-6 flex items-center gap-5">
+      <div className="card-surface p-3 flex items-center gap-3">
         <button
           type="button"
           onClick={() => void toggle()}
@@ -204,15 +204,15 @@ export function RiderMode() {
         )}
         <h3 className="font-headline-md text-[18px] font-bold mb-3">Open requests now</h3>
         {boardError ? (
-          <p className="card-surface p-6 font-body-sm text-error text-center" role="alert">{boardError}</p>
+          <p className="card-surface p-4 font-body-sm text-error text-center" role="alert">{boardError}</p>
         ) : open.filter((ride) => ride.kind !== "scheduled").length === 0 ? (
-          <p className="card-surface p-6 font-body-sm text-secondary text-center">No open requests right now.</p>
+          <p className="card-surface p-4 font-body-sm text-secondary text-center">No open requests right now.</p>
         ) : (
           <div className="flex flex-col gap-3">
             {open.filter((ride) => ride.kind !== "scheduled").map((ride) => {
               const away = me && ride.pickup_lat != null && ride.pickup_lng != null ? roadKm(me, { lat: ride.pickup_lat, lng: ride.pickup_lng }) : null;
               return (
-                <article key={ride.id} id={`ride-request-${ride.id}`} className={`card-surface p-5 flex flex-col gap-3 ${focusId === ride.id ? "ring-2 ring-[#7044f5]" : ""}`}>
+                <article key={ride.id} id={`ride-request-${ride.id}`} className={`card-surface p-3 flex flex-col gap-3 ${focusId === ride.id ? "ring-2 ring-[#7044f5]" : ""}`}>
                   <div className="flex items-center gap-3">
                     <span className="avatar-ring w-11 h-11 rounded-full overflow-hidden shrink-0">
                       <Avatar src={ride.passenger?.avatar_url} alt={ride.passenger?.full_name ?? "Passenger"} size={44} className="w-full h-full" />

@@ -80,7 +80,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
           <Link
             key={card.label}
             href={card.href}
-            className="bg-surface-container-lowest text-on-surface rounded-xl shadow-premium border border-surface-border p-5 hover:shadow-premium-hover transition-shadow"
+            className="bg-surface-container-lowest text-on-surface rounded-xl shadow-premium border border-surface-border p-3 hover:shadow-premium-hover transition-shadow"
           >
             <Icon name={card.icon} className="text-accent-magenta" />
             <p className="font-display-lg text-[32px] text-on-background mt-2">{card.value}</p>
@@ -92,7 +92,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
       <RideReport start={start} end={end} />
       <RideSettings />
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-gutter">
-        <section className="bg-surface-container-lowest text-on-surface rounded-xl shadow-premium border border-surface-border p-6">
+        <section className="bg-surface-container-lowest text-on-surface rounded-xl shadow-premium border border-surface-border p-4">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-headline-md text-headline-md">Newest rider applications</h2>
             <Link href="/admin/go" className="text-accent-magenta font-label-lg">
@@ -114,7 +114,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
             {riders.latestApplications.length === 0 && <p className="font-body-sm text-tertiary">No rider applications yet.</p>}
           </div>
         </section>
-        <section className="bg-surface-container-lowest text-on-surface rounded-xl shadow-premium border border-surface-border p-6">
+        <section className="bg-surface-container-lowest text-on-surface rounded-xl shadow-premium border border-surface-border p-4">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-headline-md text-headline-md">Latest rides</h2>
             <Link href="/admin/go" className="text-accent-magenta font-label-lg">

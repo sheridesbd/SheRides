@@ -19,7 +19,7 @@ export default async function AdminPlacesPage() {
         যে দোকান, অফিস বা গেট সাধারণ ম্যাপে খুঁজে পাওয়া যায় না, সেটা এখানে ম্যাপে পিন করে যোগ করুন। যাত্রী আর captain খুঁজলে এগুলো সবার আগে আসবে।
       </p>
       {error ? (
-        <p className="card-surface p-5 text-error font-body-sm">
+        <p className="card-surface p-3 text-error font-body-sm">
           Places database is not set up yet. Run the latest SheRides database update (go_places) in Supabase.
         </p>
       ) : (

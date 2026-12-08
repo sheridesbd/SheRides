@@ -53,8 +53,8 @@ export function PlacesManager({ places }: { places: Place[] }) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="card-surface p-5 flex flex-col gap-3" aria-label="Add a place">
+    <div className="flex flex-col gap-4">
+      <section className="card-surface p-3 flex flex-col gap-3" aria-label="Add a place">
         <h2 className="text-lg font-bold flex items-center gap-2"><Icon name="add_location_alt" /> নতুন জায়গা যোগ করুন</h2>
         <div className="grid gap-2 sm:grid-cols-2">
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder="নাম (যেমন Yamaha Flagship Center)" className="h-12 rounded-xl border border-surface-border bg-soft-off-white px-4" />
@@ -78,7 +78,7 @@ export function PlacesManager({ places }: { places: Place[] }) {
 
       <section className="flex flex-col gap-2" aria-label="Saved places">
         <h2 className="text-lg font-bold">SheRides places ({places.length})</h2>
-        {places.length === 0 && <p className="card-surface p-5 text-center font-body-sm text-secondary">এখনো কোনো জায়গা যোগ হয়নি।</p>}
+        {places.length === 0 && <p className="card-surface p-3 text-center font-body-sm text-secondary">এখনো কোনো জায়গা যোগ হয়নি।</p>}
         {places.map((place) => (
           <div key={place.id} className="card-surface flex items-center gap-3 p-3">
             <Icon name="location_on" className="text-accent-magenta" />

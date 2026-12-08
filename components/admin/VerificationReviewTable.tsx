@@ -31,15 +31,15 @@ export function VerificationReviewTable({ rows }: { rows: AdminVerificationRow[]
   }
 
   if (!rows.length) {
-    return <p className="rounded-xl border border-surface-border bg-surface-container-lowest p-6 font-body-sm text-secondary">No pending verification applications.</p>;
+    return <p className="rounded-xl border border-surface-border bg-surface-container-lowest p-4 font-body-sm text-secondary">No pending verification applications.</p>;
   }
 
   return (
     <div className="space-y-4">
       {error && <p className="text-error font-body-sm" role="alert">{error}</p>}
       {rows.map((row) => (
-        <article key={row.id} className="rounded-xl border border-surface-border bg-surface-container-lowest shadow-premium p-5">
-          <div className="flex flex-col lg:flex-row lg:items-start gap-5">
+        <article key={row.id} className="rounded-xl border border-surface-border bg-surface-container-lowest shadow-premium p-3">
+          <div className="flex flex-col lg:flex-row lg:items-start gap-3">
             <div className="flex items-center gap-3 min-w-0 lg:w-64">
               <Avatar src={row.profile?.avatar_url ?? null} alt={row.profile?.full_name ?? "Rider"} size={48} />
               <div className="min-w-0">

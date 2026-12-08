@@ -95,7 +95,7 @@ export default async function AdminGoPage() {
   return (
     <div>
       {setupMissing ? (
-        <p className="card-surface p-6 font-body-sm text-error">
+        <p className="card-surface p-4 font-body-sm text-error">
           Ride booking database tables are not installed yet. Run the ride booking SQL in Supabase first.
           {appError ? ` (${appError.message})` : ""}
         </p>

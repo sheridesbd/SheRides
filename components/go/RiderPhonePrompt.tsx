@@ -38,7 +38,7 @@ export function RiderPhonePrompt() {
 
   if (!missing) return null;
   return (
-    <form onSubmit={submit} className="card-surface flex flex-col gap-3 p-5" noValidate aria-label="Add mobile number">
+    <form onSubmit={submit} className="card-surface flex flex-col gap-3 p-3" noValidate aria-label="Add mobile number">
       <p className="font-label-lg">আপনার মোবাইল নম্বর যোগ করুন</p>
       <p className="font-body-sm text-secondary">শুধু নম্বরটা দিন। এতে নতুন ফোনে আবার ঢুকতে সুবিধা হবে।</p>
       <input className="h-12 w-full rounded-xl border border-[#e4d8ff] bg-white px-4 text-[#2f2347]" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="01XXXXXXXXX" aria-label="Mobile number" />

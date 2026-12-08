@@ -695,7 +695,7 @@ export function GoAdminBoard({
   ];
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3">
       <div role="tablist" aria-label="Admin sections" className="grid grid-cols-2 gap-1 rounded-3xl sm:grid-cols-4 sm:rounded-full border border-white/10 bg-[#1f1f24] p-1">
         {tabs.map((t) => (
           <button

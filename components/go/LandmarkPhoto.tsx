@@ -71,7 +71,7 @@ export function LandmarkPhoto({ rideId, myId, isPassenger, path, sentAt, active,
   if (!isPassenger && !path) return null;
 
   return (
-    <section className="card-surface p-5 flex flex-col gap-3" aria-label="Landmark photo">
+    <section className="card-surface p-3 flex flex-col gap-3" aria-label="Landmark photo">
       <div className="flex items-center gap-3">
         <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#A855F7] to-[#6366F1] text-white inline-flex items-center justify-center shrink-0">
           <Icon name="add_a_photo" size={22} />

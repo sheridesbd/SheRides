@@ -42,7 +42,7 @@ export function AdminShell({
       <aside className="admin-side" aria-label="Admin navigation">
         <div className="admin-brand">
           <Link href="/" aria-label="SheRides home">
-            <Logo variant="lockup" tone="light" height={92} priority />
+            <Logo variant="lockup" tone="light" height={56} priority />
           </Link>
           <span className={`admin-role ${isMod ? "is-mod" : ""}`}>
             <Icon name={isMod ? "support_agent" : "shield_person"} size={16} /> {label}
