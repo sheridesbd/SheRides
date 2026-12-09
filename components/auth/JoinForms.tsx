@@ -7,9 +7,9 @@ import { normalizeChassis } from "@/lib/go-application";
 import { prepareUpload, UploadRuleError } from "@/lib/image-policy";
 import { localBdPhone, memberPhoneError, normalizeBdPhone } from "@/lib/phone";
 
-const field = "h-12 w-full rounded-xl border border-[#e4d8ff] bg-white px-4 text-base text-[#2f2347]";
+const field = "h-10 w-full rounded-lg border border-[#e4d8ff] bg-white px-3 text-sm text-[#2f2347]";
 
-function PickFile({ label, hint, file, onPick, selfie, optional }: { label: string; hint: string; file: File | null; onPick: (f: File | null) => void; selfie?: boolean; optional?: boolean }) {
+function PickFile({ label, hint, file, onPick, selfie, optional }: { label: string; hint?: string; file: File | null; onPick: (f: File | null) => void; selfie?: boolean; optional?: boolean }) {
   const [note, setNote] = useState<string | null>(null);
   async function pick(raw: File | null) {
     setNote(null);
@@ -22,11 +22,11 @@ function PickFile({ label, hint, file, onPick, selfie, optional }: { label: stri
     }
   }
   return (
-    <label className="flex cursor-pointer flex-col gap-1 rounded-xl border-2 border-dashed border-[#c9b6ff] bg-[#f7f2ff] p-4 text-center">
-      <span className="text-sm font-semibold text-[#7044f5]">
-        {file ? `✓ ${label} নেওয়া হয়েছে (বদলাতে আবার tap করুন)` : `${selfie ? "📷" : "📄"} ${label}${optional ? " (ঐচ্ছিক)" : ""}`}
+    <label className="flex min-h-11 cursor-pointer flex-col justify-center gap-0.5 rounded-lg border border-dashed border-[#c9b6ff] bg-[#f7f2ff] px-3 py-2 text-left">
+      <span className="text-sm font-semibold leading-tight text-[#7044f5]">
+        {file ? `✓ ${label}` : `${label}${optional ? " (optional)" : ""}`}
       </span>
-      <span className="text-xs text-[#5e5276]">{hint}</span>
+      {hint ? <span className="text-xs leading-tight text-[#5e5276]">{hint}</span> : null}
       {note ? <span className="text-xs font-semibold text-[#b3261e]">{note}</span> : null}
       <input
         type="file"
@@ -42,7 +42,7 @@ function PickFile({ label, hint, file, onPick, selfie, optional }: { label: stri
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className="flex flex-col gap-3">
+    <fieldset className="flex flex-col gap-2">
       <legend className="mb-1 text-base font-bold text-[#2f2347]">{title}</legend>
       {children}
     </fieldset>
@@ -185,7 +185,7 @@ export function PassengerJoin({ phone: givenPhone = "", onChangeNumber }: { phon
         </>
       ) : (
         <>
-          <PickFile label="Selfie" hint="মুখ স্পষ্ট দেখা যাক। / Face clearly visible." file={selfie} onPick={(file) => { setSelfie(file); setInvalid((s) => ({ ...s, selfie: undefined })); }} selfie />
+          <PickFile label="Selfie" file={selfie} onPick={(file) => { setSelfie(file); setInvalid((s) => ({ ...s, selfie: undefined })); }} selfie />
           <FieldError id="ride-selfie-error" text={invalid.selfie} />
           <label className="flex items-start gap-2 text-sm text-[#2f2347]">
             <input type="checkbox" checked={declared} onChange={(e) => { setDeclared(e.target.checked); setInvalid((s) => ({ ...s, declared: undefined })); }} className="mt-1 h-5 w-5 accent-[#6c5ce7]" />
@@ -290,7 +290,7 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
+    <form onSubmit={submit} className="flex flex-col gap-2" noValidate>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Become a Partner</h1>
         <p className="text-xs font-semibold text-[#7044f5]">ধাপ {step} / ৩ · Step {step} of 3</p>
@@ -313,16 +313,16 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
       {step === 2 && (
         <>
           <Group title="২. পরিচয় / Identity">
-            <PickFile label="Selfie" hint="মুখ পরিষ্কার দেখা যায় এমন ছবি। / A photo where your face is clear." file={selfie} onPick={(file) => { setSelfie(file); setInvalid((s) => ({ ...s, selfie: undefined })); }} selfie />
+            <PickFile label="Selfie" file={selfie} onPick={(file) => { setSelfie(file); setInvalid((s) => ({ ...s, selfie: undefined })); }} selfie />
             <FieldError id="partner-selfie-error" text={invalid.selfie} />
             <div className="flex flex-col gap-1">
               <Label id="partner-nid" bn="NID নম্বর" en="NID number" />
               <input id="partner-nid" className={field} value={v.nid} onChange={(e) => { setV((s) => ({ ...s, nid: e.target.value.replace(/\D/g, "").slice(0, 17) })); setInvalid((s) => ({ ...s, nid: undefined })); }} inputMode="numeric" placeholder="১০–১৭ সংখ্যা" aria-label="NID number" aria-invalid={Boolean(invalid.nid)} />
               <FieldError id="partner-nid-error" text={invalid.nid} />
             </div>
-            <PickFile label="NID-এর সামনের ছবি" hint="সামনের দিক। / Front of the card." file={nidFront} onPick={(file) => { setNidFront(file); setInvalid((s) => ({ ...s, nidFront: undefined })); }} />
+            <PickFile label="NID card" hint="Front" file={nidFront} onPick={(file) => { setNidFront(file); setInvalid((s) => ({ ...s, nidFront: undefined })); }} />
             <FieldError id="partner-nid-front-error" text={invalid.nidFront} />
-            <PickFile label="NID-এর পেছনের ছবি" hint="কার্ডের উল্টো পিঠ। / The back of the card." file={nidBack} onPick={setNidBack} optional />
+            <PickFile label="NID back" file={nidBack} onPick={setNidBack} optional />
           </Group>
           <Group title="৩. জরুরি যোগাযোগ / Emergency contact">
             <div className="flex flex-col gap-1">
@@ -345,17 +345,17 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
             <input id="partner-licence" className={field} value={v.licenseNo} onChange={set("licenseNo")} maxLength={40} aria-label="Licence number" aria-invalid={Boolean(invalid.licenseNo)} />
             <FieldError id="partner-licence-error" text={invalid.licenseNo} />
           </div>
-          <PickFile label="লাইসেন্সের ছবি" hint="ছবি বা PDF। / Photo or PDF." file={licenseFile} onPick={(file) => { setLicenseFile(file); setInvalid((s) => ({ ...s, licenseFile: undefined })); }} />
+          <PickFile label="Driving licence" file={licenseFile} onPick={(file) => { setLicenseFile(file); setInvalid((s) => ({ ...s, licenseFile: undefined })); }} />
           <FieldError id="partner-licence-file-error" text={invalid.licenseFile} />
           <div className="flex flex-col gap-1">
             <Label id="partner-brand" bn="বাইকের ব্র্যান্ড" en="Bike brand" />
-            <input id="partner-brand" className={field} value={v.bikeBrand} onChange={set("bikeBrand")} maxLength={40} list="join-bike-brands" autoComplete="off" placeholder="যেমন Yamaha, Honda" aria-label="Bike brand" aria-invalid={Boolean(invalid.bikeBrand)} />
+            <input id="partner-brand" className={field} value={v.bikeBrand} onChange={set("bikeBrand")} maxLength={40} list="join-bike-brands" autoComplete="off" placeholder="Brand" aria-label="Bike brand" aria-invalid={Boolean(invalid.bikeBrand)} />
             <FieldError id="partner-brand-error" text={invalid.bikeBrand} />
           </div>
           <datalist id="join-bike-brands">{bikeBrandNames.map((n) => <option key={n} value={n} />)}</datalist>
           <div className="flex flex-col gap-1">
             <Label id="partner-model" bn="মডেল" en="Model" />
-            <input id="partner-model" className={field} value={v.bikeModel} onChange={set("bikeModel")} maxLength={60} list="join-bike-models" autoComplete="off" placeholder="যেমন Fascino, Ray ZR" aria-label="Bike model" aria-invalid={Boolean(invalid.bikeModel)} />
+            <input id="partner-model" className={field} value={v.bikeModel} onChange={set("bikeModel")} maxLength={60} list="join-bike-models" autoComplete="off" placeholder="Model" aria-label="Bike model" aria-invalid={Boolean(invalid.bikeModel)} />
             <FieldError id="partner-model-error" text={invalid.bikeModel} />
           </div>
           <datalist id="join-bike-models">{(bikeBrands[v.bikeBrand as BikeBrand] ?? []).map((n) => <option key={n} value={n} />)}</datalist>
@@ -366,10 +366,10 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
           </div>
           <div className="flex flex-col gap-1">
             <Label id="partner-chassis" bn="Chassis নম্বর" en="Chassis number" />
-            <input id="partner-chassis" className={`${field} font-mono tracking-wider`} value={v.bikeChassis} onChange={(e) => { setV((s) => ({ ...s, bikeChassis: normalizeChassis(e.target.value).slice(0, 25) })); setInvalid((s) => ({ ...s, bikeChassis: undefined })); }} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="রেজিস্ট্রেশনের কাগজ থেকে" aria-label="Chassis number" aria-invalid={Boolean(invalid.bikeChassis)} />
+            <input id="partner-chassis" className={`${field} font-mono`} value={v.bikeChassis} onChange={(e) => { setV((s) => ({ ...s, bikeChassis: normalizeChassis(e.target.value).slice(0, 25) })); setInvalid((s) => ({ ...s, bikeChassis: undefined })); }} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Chassis number" aria-label="Chassis number" aria-invalid={Boolean(invalid.bikeChassis)} />
             <FieldError id="partner-chassis-error" text={invalid.bikeChassis} />
           </div>
-          <PickFile label="বাইকের কাগজ" hint="রেজিস্ট্রেশন ও ট্যাক্স টোকেন। / Registration and tax token." file={bikePapers} onPick={(file) => { setBikePapers(file); setInvalid((s) => ({ ...s, bikePapers: undefined })); }} />
+          <PickFile label="Bike papers" file={bikePapers} onPick={(file) => { setBikePapers(file); setInvalid((s) => ({ ...s, bikePapers: undefined })); }} />
           <FieldError id="partner-papers-error" text={invalid.bikePapers} />
           <label className="flex items-start gap-2 text-sm text-[#2f2347]">
             <input type="checkbox" checked={declared} onChange={(e) => { setDeclared(e.target.checked); setInvalid((s) => ({ ...s, declared: undefined })); }} className="mt-1 h-5 w-5 accent-[#6c5ce7]" />
