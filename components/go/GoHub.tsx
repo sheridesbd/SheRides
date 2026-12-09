@@ -109,7 +109,12 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
 
   const notices = (
     <>
-      {submitted && (
+      {submitted === "passenger" && (
+        <p className="card-surface p-4 font-body-sm flex items-center gap-2">
+          <Icon name="task_alt" className="text-green-600" /> অ্যাকাউন্ট খোলা হয়েছে। এখনই রাইড বুক করতে পারেন।
+        </p>
+      )}
+      {submitted && submitted !== "passenger" && (
         <p className="card-surface p-4 font-body-sm flex items-center gap-2">
           <Icon name="task_alt" className="text-green-600" /> আবেদন গ্রহণ হয়েছে। অ্যাডমিন অনুমোদন দিলে আপনি notification পাবেন।
         </p>
@@ -158,7 +163,7 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
         <div className="min-w-0">
           <p className="sr-ride-hero-chip"><Icon name="verified_user" size={14} /> 100% নারী captain</p>
           <h1>Live Ride</h1>
-          <p>কোথায় যাবেন? ২ ধাপে বুক করুন।</p>
+          <p>কোথায় যাবেন?</p>
         </div>
         <span className="sr-ride-hero-icon" aria-hidden="true"><Icon name="electric_moped" size={34} /></span>
       </header>

@@ -166,7 +166,6 @@ export function PassengerJoin({ phone: givenPhone = "", onChangeNumber }: { phon
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <h1 className="text-2xl font-bold">Take a Ride</h1>
-      <p className="text-xs font-semibold text-[#7044f5]">ধাপ {step} / ২ · Step {step} of 2</p>
       {step === 1 ? (
         <>
           <div className="flex flex-col gap-1">
@@ -288,7 +287,6 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
     <form onSubmit={submit} className="flex flex-col gap-2" noValidate>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Become a Partner</h1>
-        <p className="text-xs font-semibold text-[#7044f5]">ধাপ {step} / ৩ · Step {step} of 3</p>
       </div>
       {step === 1 && (
         <Group title="আপনার নাম / Your name">

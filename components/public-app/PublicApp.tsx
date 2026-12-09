@@ -55,11 +55,11 @@ export function PublicApp() {
     return (
       <main className="public-app public-app-home">
         <div className="public-entry">
-          <div className="public-hero" aria-hidden="true">
-            <span className="public-hero-arch" />
-            <span className="public-hero-dot public-hero-dot-pink" />
-            <span className="public-hero-dot public-hero-dot-aqua" />
-            <Logo variant="lockup" tone="light" height={196} priority className="public-hero-logo" />
+          <div className="public-hero">
+            <span className="public-hero-arch" aria-hidden="true" />
+            <span className="public-hero-dot public-hero-dot-pink" aria-hidden="true" />
+            <span className="public-hero-dot public-hero-dot-aqua" aria-hidden="true" />
+            <Logo variant="lockup" tone="dark" height={132} priority className="public-hero-logo" />
           </div>
           <h1 className="sr-only">SheRides</h1>
           <Link className="public-action public-light" href="/?flow=partner">
@@ -88,14 +88,6 @@ export function PublicApp() {
           </MemberGate>
         ) : !approved && flow === "partner" ? (
           step === "apply" ? <ApplyForm key="rider" role="rider" /> : <GoHub key={`partner:${params.get("submitted") ?? ""}`} flow="partner" />
-        ) : !approved ? (
-          <section>
-            <h1 className="text-2xl font-bold">আবেদন জমা হয়েছে</h1>
-            <p className="my-4">অ্যাডমিন অনুমোদনের অপেক্ষায় আছে। অনুমোদন হলে আপনি এখান থেকেই ride book করতে পারবেন।</p>
-            <button className="public-action public-mint" type="button" onClick={() => void refreshUser()}>Check approval status</button>
-            <button className="public-back ml-2" type="button" onClick={() => void signOut()}>Sign out</button>
-            <p className="mt-4 text-sm">এই নম্বরে আগে থেকেই approved account আছে? <button type="button" className="font-semibold text-[#7044f5]" onClick={() => void signOut().then(() => window.location.replace(`/?flow=${flow}`))}>নম্বর দিয়ে আবার ঢুকুন</button></p>
-          </section>
         ) : validTrip ? <RideDetails key={trip} id={trip} /> : step === "apply" ? (
           <ApplyForm key={flow} role={flow === "partner" ? "rider" : "passenger"} />
         ) : (

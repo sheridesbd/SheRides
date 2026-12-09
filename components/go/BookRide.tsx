@@ -93,13 +93,10 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
   const [payment, setPayment] = useState<"cash" | "bkash">("cash");
   const [stopOpen, setStopOpen] = useState(false);
   const [stop, setStop] = useState<GoPlace | null>(null);
-  const [landmark, setLandmark] = useState("");
-  const [waiting, setWaiting] = useState("");
   const [captainNote, setCaptainNote] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const photoUrl = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
   useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl); }, [photoUrl]);
-  const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTrip, setActiveTrip] = useState<string | null>(null);
@@ -111,11 +108,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
 
   // The button stays tappable; submit() tells her exactly what is still missing (pickup, drop-off or time).
   const canSubmit = Boolean(pickup) && (kind === "hire" || Boolean(drop)) && (kind !== "scheduled" || Boolean(when));
-  const note = [
-    landmark.trim() && `Landmark: ${landmark.trim()}`,
-    waiting.trim() && `Waiting at: ${waiting.trim()}`,
-    captainNote.trim(),
-  ].filter(Boolean).join(" · ").slice(0, 300);
+  const note = captainNote.trim().slice(0, 300);
 
   async function sendPhoto(rideId: string) {
     if (!photo) return;
@@ -274,46 +267,20 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
         )}
       </div>
 
-      {/* 3. Pickup details */}
-      {confirmed ? (
-        <button type="button" onClick={() => setConfirmed(false)} className="sr-card flex items-center gap-3 text-left">
-          <span className="sr-tile sr-tile-aqua"><Icon name="check_circle" size={20} filled /></span>
-          <span className="min-w-0 flex-1 text-sm text-[#0a3f3a]">
-            <b>Pickup confirmed</b>
-            <span className="block truncate text-[#5e5276]">{[landmark, waiting, photo ? "ছবি যোগ হয়েছে" : ""].filter(Boolean).join(" · ") || "অতিরিক্ত তথ্য নেই"}</span>
-          </span>
-          <span className="text-xs font-bold text-[#7044f5]">Edit</span>
-        </button>
-      ) : (
-        <div className="sr-card flex flex-col gap-2.5">
-          <p className="flex items-center gap-2 text-sm font-bold text-[#251b3a]">
-            <span className="sr-tile sr-tile-pink"><Icon name="location_on" size={18} /></span>
-            Pickup details <span className="font-normal text-[#5e5276]">(ঐচ্ছিক)</span>
-          </p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <input value={landmark} onChange={(e) => setLandmark(e.target.value)} maxLength={80} placeholder="Landmark (যেমন Agora gate)" aria-label="Landmark" className={fieldClass} />
-            <input value={waiting} onChange={(e) => setWaiting(e.target.value)} maxLength={80} placeholder="Waiting spot (যেমন guard booth)" aria-label="Waiting spot" className={fieldClass} />
-          </div>
-          <label className="sr-photo">
-            {photoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen photo
-              <img src={photoUrl} alt="" className="h-12 w-12 rounded-xl object-cover" />
-            ) : (
-              <span className="sr-tile sr-tile-peach"><Icon name="add_a_photo" size={18} /></span>
-            )}
-            <span className="min-w-0 flex-1">
-              <b className="block">{photo ? "ছবি যোগ হয়েছে" : "Landmark-এর ছবি"}</b>
-              <span className="block text-xs text-[#5e5276]">{photo ? "বদলাতে চাপুন" : "Captain সহজে চিনবে"}</span>
-            </span>
-            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-          </label>
-          <textarea value={captainNote} onChange={(e) => setCaptainNote(e.target.value)} maxLength={140} rows={2} placeholder="Captain-এর জন্য নোট (ঐচ্ছিক)" aria-label="Note for your captain"
-            className="w-full rounded-2xl border border-[#e4d8ff] bg-[#f8f4ff] px-4 py-3 text-sm text-[#251b3a] placeholder:text-[#8a7d9e]" />
-          <button type="button" onClick={() => setConfirmed(true)} className="public-action public-mint w-full">
-            <Icon name="check" size={20} /> Confirm pickup
-          </button>
-        </div>
-      )}
+      <div className="sr-card flex flex-col gap-2">
+        <label className="sr-photo">
+          {photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen photo
+            <img src={photoUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />
+          ) : (
+            <span className="sr-tile sr-tile-peach"><Icon name="add_a_photo" size={18} /></span>
+          )}
+          <span className="min-w-0 flex-1 text-sm font-semibold">{photo ? "ছবি যোগ হয়েছে" : "ছবি"}</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+        </label>
+        <textarea value={captainNote} onChange={(e) => setCaptainNote(e.target.value)} maxLength={140} rows={2} placeholder="নোট" aria-label="Note for your captain"
+          className="w-full rounded-xl border border-[#e4d8ff] bg-[#f8f4ff] px-3 py-2 text-sm text-[#251b3a] placeholder:text-[#8a7d9e]" />
+      </div>
 
       {/* 4. Payment */}
       <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Payment">
@@ -326,18 +293,7 @@ export function BookRide({ pickup, drop, onPickup, onDrop, autoLocate = true }: 
           </button>
         ))}
       </div>
-      {payment === "bkash" && (
-        <p className="rounded-2xl bg-[#f3eeff] px-4 py-3 text-sm text-[#4a2e8a]">
-          Once a captain accepts, you will see her personal bKash number. Send the fare to it with Send Money, then enter the TrxID.
-        </p>
-      )}
-
       <FareBreakdown kind={kind} km={kind === "hire" ? null : km} hours={hours} />
-      {kind === "hire" && (
-        <p className="rounded-2xl bg-[#fff6ec] px-4 py-3 text-sm text-[#7a4a10]">
-          Hire request সরাসরি confirm হয় না। SheRides admin বা moderator ভাড়া ঠিক করে captain দিয়ে দেবেন, তখন notification পাবেন।
-        </p>
-      )}
       {error && (
         <p className="rounded-2xl bg-[#ffeef3] px-4 py-3 text-sm text-[#a82144]" role="alert">
           {error}
