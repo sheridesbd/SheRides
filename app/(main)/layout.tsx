@@ -2,8 +2,6 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
-import { isApprovedProfile } from "@/lib/profile";
-
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const fetchCache = "force-no-store";
@@ -39,16 +37,6 @@ export default async function MainLayout({ children }: { children: React.ReactNo
 
   if (!user) {
     redirect("/login");
-  }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("verified, role")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (!isApprovedProfile(profile)) {
-    redirect("/pending-approval");
   }
 
   return <AppShell>{children}</AppShell>;

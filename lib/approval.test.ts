@@ -21,6 +21,18 @@ test("approval notices tell the member what changed", () => {
   assert.match(approvalNoticeBody("partner", "rejected", "Outside our cities"), /Outside our cities/);
 });
 
+test("a signed-in passenger can book before an admin approves her", () => {
+  const sql = readFileSync("supabase/migrations/20261209050000_passengers_book_without_approval.sql", "utf8");
+  const live = sql.split("\n").filter((line) => !line.trim().startsWith("--")).join("\n");
+  assert.match(live, /when target_role = 'passenger' then \(select auth\.uid\(\)\) is not null/);
+  assert.match(live, /a\.status = 'approved'/);
+  assert.doesNotMatch(live, /update\s+public\.profiles/i);
+  assert.doesNotMatch(live, /delete\s+from/i);
+  const proxy = readFileSync("proxy.ts", "utf8");
+  assert.match(proxy, /Passengers book without admin approval/);
+  assert.doesNotMatch(proxy, /next = pathname === "\/go\/apply"/);
+});
+
 test("the approval migration enforces is_admin and the same notice copy", () => {
   const sql = readFileSync("supabase/migrations/20261116140000_ride_inbox_and_approval_queue.sql", "utf8");
   assert.match(sql, /not public\.is_admin\(\)/);

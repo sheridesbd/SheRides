@@ -76,7 +76,7 @@
 .public-hero-dot { position: absolute; width: 14px; height: 14px; border-radius: 999px; }
 .public-hero-dot-pink { top: 26px; left: 18px; background: radial-gradient(circle at 35% 30%, #ffd1ff, #fc81fd); box-shadow: 0 0 0 6px #fc81fd33, 0 0 14px #fc81fd; }
 .public-hero-dot-aqua { bottom: 30px; right: 18px; background: radial-gradient(circle at 35% 30%, #d4fffb, #58eeec); box-shadow: 0 0 0 6px #58eeec33, 0 0 14px #58eeec; }
-.public-hero-logo { position: relative; margin-top: 14px; filter: drop-shadow(0 6px 10px #3b168f22); }
+.public-hero-logo { position: relative; z-index: 2; margin-top: 0; filter: drop-shadow(0 6px 10px #3b168f22); }
 .public-panel-wide { width: min(100%, 68rem); }
 
 /* ---------- Premium buttons ---------- */

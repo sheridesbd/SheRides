@@ -5,7 +5,7 @@ import { Icon } from "@/components/ui/Icon";
 import { localBdPhone, memberPhoneError, normalizeBdPhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/client";
 
-const field = "h-12 w-full rounded-xl border border-[#e4d8ff] bg-white px-4 text-base text-[#2f2347]";
+const field = "h-10 w-full rounded-lg border border-[#e4d8ff] bg-white px-3 text-base text-[#2f2347]";
 
 export async function enterWithPhone(phone: string): Promise<{ exists?: boolean; signedIn?: boolean; error?: string }> {
   try {
@@ -62,16 +62,10 @@ export function MemberGate({ title, children }: { title: string; children: (phon
 
   const shown = touched ? error : null;
   return (
-    <form onSubmit={next} className="flex flex-col gap-4" noValidate>
-      <h1 className="text-2xl font-bold">{title}</h1>
-      <p className="text-sm text-[#5e5276]">
-        আপনার মোবাইল নম্বর দিন। নম্বর থাকলে account সাথে সাথে খুলে যাবে। নতুন নম্বর হলে আবেদন শুরু হবে।
-        <span className="mt-1 block">Enter your mobile number. An existing number opens your account. A new number starts signup.</span>
-      </p>
+    <form onSubmit={next} className="flex flex-col gap-2" noValidate>
+      <h1 className="text-2xl font-bold leading-tight">{title}</h1>
       <div className="flex flex-col gap-1">
-        <label htmlFor="member-phone" className="text-sm font-semibold text-[#2f2347]">
-          মোবাইল নম্বর <span className="font-medium text-[#5e5276]">/ Mobile number</span>
-        </label>
+        <label htmlFor="member-phone" className="sr-only">Mobile number</label>
         <input
           id="member-phone"
           className={field}

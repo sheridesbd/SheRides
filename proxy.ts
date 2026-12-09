@@ -120,10 +120,9 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
-  if (!isApprovedProfile(profile)) {
-    const next = pathname === "/go/apply" && request.nextUrl.searchParams.get("role") === "rider"
-      ? captainPendingPath : "/pending-approval";
-    return NextResponse.redirect(new URL(next, request.url));
+  // Passengers book without admin approval. Partners are still blocked inside rider actions.
+  if (!isApprovedProfile(profile) && pathname === "/go/apply" && request.nextUrl.searchParams.get("role") === "rider") {
+    return NextResponse.redirect(new URL(captainPendingPath, request.url));
   }
 
   // Admin APIs: non-admins get a hard 403 before the route even runs.

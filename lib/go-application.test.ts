@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   applicationSavedPath,
@@ -40,6 +41,7 @@ test("required fields and consent block a save before any upload", () => {
   assert.equal(validateGoApplication(draft({ userId: null })), "Sign in to submit your application.");
   assert.match(validateGoApplication(draft({ fullName: "A" })) ?? "", /full name/);
   assert.match(validateGoApplication(draft({ nid: "12" })) ?? "", /10 to 17/);
+  assert.equal(validateGoApplication(draft({ nid: "" })), null);
   assert.match(validateGoApplication(draft({ emergencyPhone: "123" })) ?? "", /mobile/);
   assert.match(validateGoApplication(draft({ hasSelfie: false })) ?? "", /selfie/);
   assert.match(validateGoApplication(draft({ declared: false })) ?? "", /declaration/);
@@ -120,11 +122,30 @@ test("a failed mock save does not return a route, and a held lock blocks a secon
   assert.equal(saves, 1);
 });
 
-test("rider applications need a brand and a valid chassis number", () => {
-  const rider = { role: "rider" as const, licenseNo: "DH-1", hasLicenseFile: true, bikeBrand: "Yamaha", bikeModel: "Fascino", bikePlate: "HA-12-3456", hasBikePapers: true, declared: true };
-  assert.match(validateGoApplication(draft({ ...rider, bikeChassis: "" })) ?? "", /chassis/);
-  assert.match(validateGoApplication(draft({ ...rider, bikeChassis: "12" })) ?? "", /chassis/);
-  assert.match(validateGoApplication(draft({ ...rider, bikeBrand: "", bikeChassis: "ME1SE12AB34567" })) ?? "", /brand/);
+test("rider applications need a brand and model, and an empty chassis is allowed", () => {
+  const rider = { role: "rider" as const, licenseNo: "", hasLicenseFile: true, bikeBrand: "Yamaha", bikeModel: "Fascino", bikePlate: "", bikeChassis: "", hasBikePapers: true, declared: true, nid: "" };
+  assert.equal(validateGoApplication(draft(rider)), null);
+  assert.match(validateGoApplication(draft({ ...rider, bikeChassis: "12" })) ?? "", /Chassis/);
+  assert.match(validateGoApplication(draft({ ...rider, bikeBrand: "" })) ?? "", /brand/);
+  assert.match(validateGoApplication(draft({ ...rider, hasLicenseFile: false })) ?? "", /licence/);
   assert.equal(normalizeChassis(" me1-se12 ab34 "), "ME1-SE12AB34");
   assert.equal(isValidChassis("me1se12ab34567"), true);
+});
+
+test("optional id numbers stay out of the required checks and the columns stay", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/20261209043000_optional_rider_id_numbers.sql", import.meta.url), "utf8");
+  assert.match(sql, /alter column nid_number drop not null/);
+  assert.doesNotMatch(sql, /drop column/i);
+  assert.match(sql, /chassis is not null and chassis !~/);
+  const join = readFileSync(new URL("../app/api/join/route.ts", import.meta.url), "utf8");
+  assert.match(join, /nid_number: nid \|\| null/);
+  assert.match(join, /license_number: licenceNo \|\| null/);
+  assert.match(join, /bike_plate: bikePlate \|\| null/);
+  assert.match(join, /bike_chassis: chassis \|\| null/);
+  const apply = readFileSync(new URL("../app/api/go/rider-apply/route.ts", import.meta.url), "utf8");
+  assert.match(apply, /if \(nid && !/);
+  assert.match(apply, /if \(chassis && !/);
+  assert.doesNotMatch(apply, /Add licence number/);
+  const admin = readFileSync(new URL("../components/admin/GoAdminBoard.tsx", import.meta.url), "utf8");
+  assert.match(admin, /value \|\| "—"/);
 });

@@ -3,7 +3,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { enterWithPhone } from "@/components/auth/MemberAccess";
 import { bikeBrandNames, bikeBrands, type BikeBrand } from "@/lib/bikes";
-import { normalizeChassis } from "@/lib/go-application";
 import { prepareUpload, UploadRuleError } from "@/lib/image-policy";
 import { localBdPhone, memberPhoneError, normalizeBdPhone } from "@/lib/phone";
 
@@ -167,7 +166,6 @@ export function PassengerJoin({ phone: givenPhone = "", onChangeNumber }: { phon
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <h1 className="text-2xl font-bold">Take a Ride</h1>
-      <p className="text-xs font-semibold text-[#7044f5]">ধাপ {step} / ২ · Step {step} of 2</p>
       {step === 1 ? (
         <>
           <div className="flex flex-col gap-1">
@@ -204,7 +202,7 @@ export function PassengerJoin({ phone: givenPhone = "", onChangeNumber }: { phon
 /** Become a Partner: name first, then the same rider documents, one step at a time. */
 export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: string; onChangeNumber?: () => void }) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [v, setV] = useState({ name: "", phone: startingPhone(givenPhone), nid: "", emergencyName: "", emergencyPhone: "", licenseNo: "", bikeBrand: "", bikeModel: "", bikePlate: "", bikeChassis: "" });
+  const [v, setV] = useState({ name: "", phone: startingPhone(givenPhone), emergencyName: "", emergencyPhone: "", bikeBrand: "", bikeModel: "" });
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => {
     setV((s) => ({ ...s, [k]: e.target.value }));
     setInvalid((s) => ({ ...s, [k]: undefined }));
@@ -230,7 +228,6 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
     }
     if (which === 2) {
       if (!selfie) errors.selfie = "একটা selfie তুলুন। / Take a selfie.";
-      if (!/^\d{10,17}$/.test(v.nid)) errors.nid = "সঠিক NID নম্বর দিন (১০–১৭ সংখ্যা)। / Enter a valid NID number (10–17 digits).";
       if (!nidFront) errors.nidFront = "NID-এর সামনের ছবি দিন। / Add a photo of the front of your NID.";
       if (!v.emergencyName.trim()) errors.emergencyName = "জরুরি যোগাযোগের নাম দিন। / Enter an emergency contact name.";
       if (!/^(\+?88)?01[3-9]\d{8}$/.test(v.emergencyPhone.trim())) {
@@ -238,12 +235,9 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
       }
     }
     if (which === 3) {
-      if (!v.licenseNo.trim()) errors.licenseNo = "লাইসেন্স নম্বর দিন। / Enter the licence number.";
       if (!licenseFile) errors.licenseFile = "লাইসেন্সের ছবি দিন। / Add a photo of the licence.";
       if (!v.bikeBrand.trim()) errors.bikeBrand = "বাইকের ব্র্যান্ড দিন। / Enter the bike brand.";
       if (!v.bikeModel.trim()) errors.bikeModel = "বাইকের মডেল দিন। / Enter the bike model.";
-      if (!v.bikePlate.trim()) errors.bikePlate = "নম্বর প্লেট দিন। / Enter the number plate.";
-      if (!/^[A-Z0-9-]{6,25}$/.test(v.bikeChassis)) errors.bikeChassis = "সঠিক chassis নম্বর দিন (৬–২৫ অক্ষর বা সংখ্যা)। / Enter a valid chassis number (6–25 letters or digits).";
       if (!bikePapers) errors.bikePapers = "বাইকের কাগজের ছবি দিন। / Add a photo of the bike papers.";
       if (!declared) errors.declared = "ঘোষণাটি টিক দিন। / Tick the declaration.";
     }
@@ -293,10 +287,9 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
     <form onSubmit={submit} className="flex flex-col gap-2" noValidate>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Become a Partner</h1>
-        <p className="text-xs font-semibold text-[#7044f5]">ধাপ {step} / ৩ · Step {step} of 3</p>
       </div>
       {step === 1 && (
-        <Group title="১. আপনার নাম / Your name">
+        <Group title="আপনার নাম / Your name">
           <div className="flex flex-col gap-1">
             <Label id="partner-name" bn="পুরো নাম" en="Full name" />
             <input id="partner-name" className={field} value={v.name} onChange={set("name")} maxLength={80} autoComplete="name" autoFocus placeholder="NID অনুযায়ী" aria-label="Full name" aria-invalid={Boolean(invalid.name)} />
@@ -312,19 +305,17 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
       )}
       {step === 2 && (
         <>
-          <Group title="২. পরিচয় / Identity">
+          <Group title="পরিচয় / Identity">
             <PickFile label="Selfie" file={selfie} onPick={(file) => { setSelfie(file); setInvalid((s) => ({ ...s, selfie: undefined })); }} selfie />
             <FieldError id="partner-selfie-error" text={invalid.selfie} />
-            <div className="flex flex-col gap-1">
-              <Label id="partner-nid" bn="NID নম্বর" en="NID number" />
-              <input id="partner-nid" className={field} value={v.nid} onChange={(e) => { setV((s) => ({ ...s, nid: e.target.value.replace(/\D/g, "").slice(0, 17) })); setInvalid((s) => ({ ...s, nid: undefined })); }} inputMode="numeric" placeholder="১০–১৭ সংখ্যা" aria-label="NID number" aria-invalid={Boolean(invalid.nid)} />
-              <FieldError id="partner-nid-error" text={invalid.nid} />
+            <div className="flex flex-col gap-2 rounded-lg border border-dashed border-[#c9b6ff] bg-[#f7f2ff] p-2">
+              <span className="text-sm font-semibold text-[#7044f5]">NID card</span>
+              <PickFile label="Front" file={nidFront} onPick={(file) => { setNidFront(file); setInvalid((s) => ({ ...s, nidFront: undefined })); }} />
+              <FieldError id="partner-nid-front-error" text={invalid.nidFront} />
+              <PickFile label="Back" file={nidBack} onPick={setNidBack} />
             </div>
-            <PickFile label="NID card" hint="Front" file={nidFront} onPick={(file) => { setNidFront(file); setInvalid((s) => ({ ...s, nidFront: undefined })); }} />
-            <FieldError id="partner-nid-front-error" text={invalid.nidFront} />
-            <PickFile label="NID back" file={nidBack} onPick={setNidBack} optional />
           </Group>
-          <Group title="৩. জরুরি যোগাযোগ / Emergency contact">
+          <Group title="জরুরি যোগাযোগ / Emergency contact">
             <div className="flex flex-col gap-1">
               <Label id="partner-emergency-name" bn="নাম" en="Name" />
               <input id="partner-emergency-name" className={field} value={v.emergencyName} onChange={set("emergencyName")} maxLength={80} placeholder="যেমন মা, বোন" aria-label="Emergency contact name" aria-invalid={Boolean(invalid.emergencyName)} />
@@ -339,14 +330,10 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
         </>
       )}
       {step === 3 && (
-        <Group title="৪. লাইসেন্স ও বাইক / Licence and bike">
-          <div className="flex flex-col gap-1">
-            <Label id="partner-licence" bn="ড্রাইভিং লাইসেন্স নম্বর" en="Driving licence number" />
-            <input id="partner-licence" className={field} value={v.licenseNo} onChange={set("licenseNo")} maxLength={40} aria-label="Licence number" aria-invalid={Boolean(invalid.licenseNo)} />
-            <FieldError id="partner-licence-error" text={invalid.licenseNo} />
-          </div>
+        <Group title="লাইসেন্স / Licence">
           <PickFile label="Driving licence" file={licenseFile} onPick={(file) => { setLicenseFile(file); setInvalid((s) => ({ ...s, licenseFile: undefined })); }} />
           <FieldError id="partner-licence-file-error" text={invalid.licenseFile} />
+          <p className="text-sm font-semibold text-[#2f2347]">Bike details</p>
           <div className="flex flex-col gap-1">
             <Label id="partner-brand" bn="বাইকের ব্র্যান্ড" en="Bike brand" />
             <input id="partner-brand" className={field} value={v.bikeBrand} onChange={set("bikeBrand")} maxLength={40} list="join-bike-brands" autoComplete="off" placeholder="Brand" aria-label="Bike brand" aria-invalid={Boolean(invalid.bikeBrand)} />
@@ -359,16 +346,6 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
             <FieldError id="partner-model-error" text={invalid.bikeModel} />
           </div>
           <datalist id="join-bike-models">{(bikeBrands[v.bikeBrand as BikeBrand] ?? []).map((n) => <option key={n} value={n} />)}</datalist>
-          <div className="flex flex-col gap-1">
-            <Label id="partner-plate" bn="নম্বর প্লেট" en="Number plate" />
-            <input id="partner-plate" className={field} value={v.bikePlate} onChange={set("bikePlate")} maxLength={30} aria-label="Number plate" aria-invalid={Boolean(invalid.bikePlate)} />
-            <FieldError id="partner-plate-error" text={invalid.bikePlate} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label id="partner-chassis" bn="Chassis নম্বর" en="Chassis number" />
-            <input id="partner-chassis" className={`${field} font-mono`} value={v.bikeChassis} onChange={(e) => { setV((s) => ({ ...s, bikeChassis: normalizeChassis(e.target.value).slice(0, 25) })); setInvalid((s) => ({ ...s, bikeChassis: undefined })); }} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Chassis number" aria-label="Chassis number" aria-invalid={Boolean(invalid.bikeChassis)} />
-            <FieldError id="partner-chassis-error" text={invalid.bikeChassis} />
-          </div>
           <PickFile label="Bike papers" file={bikePapers} onPick={(file) => { setBikePapers(file); setInvalid((s) => ({ ...s, bikePapers: undefined })); }} />
           <FieldError id="partner-papers-error" text={invalid.bikePapers} />
           <label className="flex items-start gap-2 text-sm text-[#2f2347]">

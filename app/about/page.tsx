@@ -24,12 +24,12 @@ export default function AboutPage() {
           The home page has two paths. Take a Ride is for passengers. Become a Partner is for women who carry passengers on a motorcycle or scooter.
         </p>
         <p>
-          An admin checks your name, face, and NID before you can book or ride.
+          A passenger can book as soon as her account is open. An admin still checks a partner before she can go online.
         </p>
       </InfoSection>
       <InfoSection title="On a ride">
         <p>
-          A booking stores the pickup, the destination when the ride has one, the fare, and the payment method you choose. The booking screen offers cash and bKash. You can add a landmark, a note for the captain, an optional extra stop, and one photo of a nearby landmark. During an active ride the passenger and the captain can send short messages. The passenger receives a 4-digit PIN and can share a trip link that shows the ride status and the captain&apos;s live location.
+          A booking stores the pickup, the destination when the ride has one, the fare, and the payment method you choose. The booking screen offers cash and bKash. You can add a note for the captain, an optional extra stop, and one photo. During an active ride the passenger and the captain can send short messages. The passenger receives a 4-digit PIN and can share a trip link that shows the ride status and the captain&apos;s live location.
         </p>
       </InfoSection>
       <InfoSection title="More">

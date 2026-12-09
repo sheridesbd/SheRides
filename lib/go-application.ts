@@ -85,19 +85,16 @@ export function applicationSavedPath(role: GoRole) {
 export function validateGoApplication(draft: GoApplicationDraft): string | null {
   if (!draft.userId) return "Sign in to submit your application.";
   if (draft.fullName.trim().length < 2) return "Write your full name as on your NID.";
-  if (!/^\d{10,17}$/.test(draft.nid)) return "NID number must be 10 to 17 digits.";
+  if (draft.nid.trim() && !/^\d{10,17}$/.test(draft.nid)) return "NID number must be 10 to 17 digits.";
   if (!draft.emergencyName.trim() || !/^(\+?88)?01[3-9]\d{8}$/.test(draft.emergencyPhone.trim())) {
     return "Add an emergency contact with a valid Bangladesh mobile number.";
   }
-  if (!draft.hasNidFront || !draft.hasSelfie) return "Step 1 selfie (camera or gallery) and Step 2 NID front photo are both required.";
-  if (
-    draft.role === "rider" &&
-    (!draft.licenseNo.trim() || !draft.hasLicenseFile || !draft.bikeBrand.trim() || !draft.bikeModel.trim() || !draft.bikePlate.trim() || !draft.hasBikePapers)
-  ) {
-    return "Riders must add licence number + photo, bike brand, model, number plate and bike papers.";
+  if (!draft.hasNidFront || !draft.hasSelfie) return "A selfie and the front of the NID card are required.";
+  if (draft.role === "rider" && (!draft.hasLicenseFile || !draft.bikeBrand.trim() || !draft.bikeModel.trim() || !draft.hasBikePapers)) {
+    return "Riders must add a licence photo, bike brand, model and bike papers.";
   }
-  if (draft.role === "rider" && !isValidChassis(draft.bikeChassis)) {
-    return "Add the bike's chassis number (6 to 25 letters or digits, as on the registration paper).";
+  if (draft.role === "rider" && draft.bikeChassis.trim() && !isValidChassis(draft.bikeChassis)) {
+    return "Chassis number must be 6 to 25 letters or digits.";
   }
   if (!draft.declared) return "Please confirm the declaration.";
   return null;

@@ -12,8 +12,24 @@ import {
   saveSubscription,
 } from "@/lib/nearby-enable";
 
-const DISMISS = "sherides-nearby-prompt-dismissed";
+const ASKED = "sherides-alert-asked";
 const SAVE_EVERY_MS = 45_000;
+
+function alreadyAsked() {
+  try {
+    return localStorage.getItem(ASKED) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberAsked() {
+  try {
+    localStorage.setItem(ASKED, "1");
+  } catch {
+    /* private mode */
+  }
+}
 
 async function permissionState(name: "geolocation" | "notifications") {
   try {
@@ -94,11 +110,9 @@ export function NearbyAlerts() {
           await saveSubscription(userId, key).catch(() => undefined);
         }
         if (cancelled) return;
-        const dismissed = sessionStorage.getItem(DISMISS) === "1";
-        const needLocation = geo !== "granted";
-        const needPush = Boolean(key) && notes !== "granted" && canUseWebPush();
         setHint(ios);
-        setOpen(!dismissed && (needLocation || needPush || ios));
+        const canAsk = notes === "default" && !alreadyAsked();
+        setOpen(Boolean(key) && canUseWebPush() && canAsk);
       } catch {
         if (!cancelled) setOpen(false);
       }
@@ -111,11 +125,7 @@ export function NearbyAlerts() {
   }, [loading, startWatch, stopWatch, userId]);
 
   function dismiss() {
-    try {
-      sessionStorage.setItem(DISMISS, "1");
-    } catch {
-      /* private mode */
-    }
+    rememberAsked();
     setOpen(false);
   }
 
@@ -126,6 +136,7 @@ export function NearbyAlerts() {
     }
     setBusy(true);
     setMessage(null);
+    rememberAsked();
     const result = await enableNearbyAlerts(userId);
     if (result.ok) {
       lastSave.current = 0;
@@ -149,14 +160,12 @@ export function NearbyAlerts() {
         className="card-surface pointer-events-auto mx-auto flex w-full max-w-md flex-col gap-3 p-4 shadow-2xl"
       >
         <div>
-          <h2 id="nearby-push-title" className="text-base font-bold">কাছের রাইড নোটিফিকেশন</h2>
-          <p className="mt-1 text-sm leading-relaxed">
-            কেউ রাইড চাইলে ৮ কিলোমিটারের মধ্যে থাকা পার্টনারদের কাছে সাথে সাথে খবর যাবে। লোকেশন আর নোটিফিকেশন চালু রাখুন।
-          </p>
+          <h2 id="nearby-push-title" className="text-base font-bold">নোটিফিকেশন</h2>
+          <p className="mt-1 text-sm leading-snug">রাইডের খবর পেতে লোকেশন ও নোটিফিকেশন চালু করুন।</p>
         </div>
         {hint && (
-          <p data-testid="ios-push-hint" className="rounded-2xl bg-[#7044f5]/10 px-3 py-2 text-sm leading-relaxed">
-            iPhone-এ নোটিফিকেশন পেতে Safari-তে নিচের Share বাটনে চাপুন, তারপর <b>Add to Home Screen</b> বেছে নিন। এরপর হোম স্ক্রিনের SheRides আইকন থেকে অ্যাপ খুলুন। iOS 16.4 বা তার নতুন লাগবে।
+          <p data-testid="ios-push-hint" className="rounded-xl bg-[#7044f5]/10 px-3 py-2 text-sm leading-snug">
+            iPhone: Share → Add to Home Screen, তারপর আইকন থেকে খুলুন (iOS 16.4+)।
           </p>
         )}
         {message && <p className="text-sm text-[#ffb4ab]">{message}</p>}
