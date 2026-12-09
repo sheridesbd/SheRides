@@ -1,10 +1,16 @@
 // SheRides service worker.
 // Takes over immediately on a new deploy, serves HTML from the network first,
 // and shows nearby ride Web Push notifications.
-const CACHE = "sherides-v3";
+const CACHE = "sherides-v4";
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(self.skipWaiting());
+// A new worker waits until the open app posts SKIP_WAITING.
+// The page only does that after she taps Update, so an install is not replaced by itself.
+self.addEventListener("install", () => {
+  /* stay waiting */
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
@@ -48,7 +54,7 @@ function isDocument(request) {
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
-    const fresh = await fetch(request);
+    const fresh = await fetch(request, { cache: "no-store" });
     if (fresh && fresh.ok && fresh.type === "basic") {
       await cache.put(request, fresh.clone());
     }
