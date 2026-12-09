@@ -1,4 +1,4 @@
-import { GoAdminBoard, type AdminGoApplication, type AdminGoRide, type AdminPassenger, type AdminResetRequest, type AdminWaitingMember } from "@/components/admin/GoAdminBoard";
+import { GoAdminBoard, type AdminGoApplication, type AdminGoRide, type AdminPassenger, type AdminPhoneChange, type AdminResetRequest, type AdminWaitingMember } from "@/components/admin/GoAdminBoard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaff } from "@/lib/supabase/require-admin";
 
@@ -88,9 +88,9 @@ export default async function AdminGoPage() {
   });
 
   const setupMissing = Boolean(appError || rideError);
-  const [members, passengers, resets] = permissions.review
-    ? await Promise.all([loadWaitingMembers(), loadPassengers(applications), loadResetRequests()])
-    : [[], [], []];
+  const [members, passengers, resets, phoneChanges] = permissions.review
+    ? await Promise.all([loadWaitingMembers(), loadPassengers(applications), loadResetRequests(), loadPhoneChanges()])
+    : [[], [], [], []];
 
   return (
     <div>
@@ -105,6 +105,7 @@ export default async function AdminGoPage() {
           members={members}
           passengers={passengers}
           resets={resets}
+          phoneChanges={phoneChanges}
           rides={rides}
           queue={(permissions.rides ? (queueResult.data ?? []) : []).map((ride) => ({
             ...ride, passenger: (Array.isArray(ride.passenger) ? ride.passenger[0] : ride.passenger)?.full_name,
@@ -203,4 +204,30 @@ async function loadResetRequests(): Promise<AdminResetRequest[]> {
     created_at: r.created_at as string,
     full_name: ((profiles ?? []).find((p) => p.id === r.user_id)?.full_name as string) || "Member",
   }));
+}
+
+/** Mobile number changes asked from members' profiles, waiting for approval. */
+async function loadPhoneChanges(): Promise<AdminPhoneChange[]> {
+  const admin = createAdminClient();
+  if (!admin) return [];
+  const { data: rows, error } = await admin
+    .from("phone_change_requests")
+    .select("id, user_id, old_phone, new_phone, created_at")
+    .eq("status", "pending")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error || !rows?.length) return [];
+  const { data: profiles } = await admin.from("profiles").select("id, full_name, avatar_url").in("id", rows.map((r) => r.user_id as string));
+  return rows.map((r) => {
+    const p = (profiles ?? []).find((x) => x.id === r.user_id);
+    return {
+      id: r.id as string,
+      user_id: r.user_id as string,
+      old_phone: (r.old_phone as string | null) ?? null,
+      new_phone: r.new_phone as string,
+      created_at: r.created_at as string,
+      full_name: (p?.full_name as string) || "Member",
+      avatar: (p?.avatar_url as string | null) ?? null,
+    };
+  });
 }

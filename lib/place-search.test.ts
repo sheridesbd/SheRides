@@ -61,5 +61,9 @@ test("booking no longer blocks on the English suggestion message, and the passwo
   assert.match(book, /geocodeAddress/);
   assert.match(book, /\/api\/go\/nearby-notify/);
   assert.doesNotMatch(hub, /below=\{<div className="mt-6"><PasswordCard \/><\/div>\}/);
-  assert.match(profile, /PasswordCard compact/);
+  // Password, mobile number and profile photo live together in the profile's Account settings.
+  const settings = readFileSync(new URL("../components/profile/AccountSettings.tsx", import.meta.url), "utf8");
+  assert.match(profile, /<AccountSettings \/>/);
+  assert.match(settings, /<PasswordCard \/>/);
+  assert.doesNotMatch(hub, /PasswordCard/);
 });

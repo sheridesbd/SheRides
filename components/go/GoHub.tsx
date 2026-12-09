@@ -7,7 +7,6 @@ import { RideDeck } from "@/components/go/BookRide";
 import { RiderMode } from "@/components/go/RiderMode";
 import { RiderStart } from "@/components/auth/DeviceStart";
 import { RiderPhonePrompt } from "@/components/go/RiderPhonePrompt";
-import { PasswordCard } from "@/components/auth/MemberAccess";
 import { Icon } from "@/components/ui/Icon";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -141,7 +140,6 @@ export function GoHub({ flow }: { flow: "partner" | "ride" }) {
         {notices}
         {apps && canRide && <RiderPhonePrompt />}
         {apps && canRide && <RiderMode />}
-        {apps && canRide && <PasswordCard />}
         {apps && !canRide && (
           <section className="card-surface p-3 flex items-start gap-3" aria-label="bKash number locked">
             <Icon name="account_balance_wallet" />

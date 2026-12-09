@@ -139,6 +139,58 @@ export async function closeResetRequest(requestId: string) {
   }
 }
 
+/** Mobile number change asked from her profile: approve moves her login to the new number, reject keeps the old one. */
+export async function reviewPhoneChange(requestId: string, status: "approved" | "rejected", reason: string) {
+  if (!UUID.test(requestId) || (status !== "approved" && status !== "rejected")) return { error: "Invalid request." };
+  const note = reason.trim().slice(0, 300);
+  if (status === "rejected" && note.length < 2) return { error: "Write a short reason before rejecting." };
+  try {
+    const { profile } = await requirePermission("review");
+    const admin = createAdminClient();
+    if (!admin) return { error: "Not configured on this server." };
+    const { data: req } = await admin.from("phone_change_requests").select("id, user_id, new_phone, status").eq("id", requestId).maybeSingle();
+    if (!req || req.status !== "pending") return { error: "This request was already handled." };
+    const userId = req.user_id as string;
+    const newPhone = req.new_phone as string;
+
+    if (status === "approved") {
+      const { data: taken } = await admin.from("member_phones").select("user_id").eq("phone", newPhone).maybeSingle();
+      if (taken?.user_id && taken.user_id !== userId) return { error: "This number now belongs to another account. Reject it with a reason." };
+      const { data: current } = await admin.from("member_phones").select("phone").eq("user_id", userId).maybeSingle();
+      const saved = current
+        ? await admin.from("member_phones").update({ phone: newPhone, verified_at: new Date().toISOString() }).eq("user_id", userId)
+        : await admin.from("member_phones").insert({ phone: newPhone, user_id: userId, verified_at: new Date().toISOString() });
+      if (saved.error) return { error: saved.error.message };
+      await admin.from("profiles").update({ mobile_number: newPhone }).eq("id", userId);
+      // Password sign-in with a mobile number uses <number>@phone.sherides.online: move it to the new number.
+      const { data: auth } = await admin.auth.admin.getUserById(userId);
+      const email = auth.user?.email ?? "";
+      if (email.endsWith("@phone.sherides.online")) {
+        const moved = await admin.auth.admin.updateUserById(userId, { email: `${newPhone}@phone.sherides.online`, email_confirm: true });
+        if (moved.error) return { error: `Number saved, but password sign-in could not move: ${moved.error.message}` };
+      }
+    }
+
+    const { error } = await admin
+      .from("phone_change_requests")
+      .update({ status, reason: note || null, reviewed_at: new Date().toISOString(), reviewed_by: profile?.id ?? null })
+      .eq("id", requestId);
+    if (error) return { error: error.message };
+    const shown = `0${newPhone.slice(3)}`;
+    await admin.rpc("notify_member", {
+      target_user_id: userId,
+      actor: profile?.id ?? null,
+      note_kind: "phone_change",
+      note_body: status === "approved" ? `approved your new mobile number ${shown}.` : `did not approve your new mobile number. ${note}`,
+      note_href: "/profile",
+    });
+    revalidatePath("/admin/go");
+    return {};
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Could not save this review." };
+  }
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES = new Set(["approved", "rejected", "suspended", "pending"]);
 

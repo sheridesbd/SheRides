@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Icon } from "../ui/Icon";
 import { Avatar } from "../ui/Avatar";
 import { EditProfileModal } from "./EditProfileModal";
-import { PasswordCard } from "@/components/auth/MemberAccess";
+import { AccountSettings } from "./AccountSettings";
 import { EnableNotifications } from "@/components/pwa/EnableNotifications";
 import { RoleBadge } from "./RoleBadge";
 
@@ -91,7 +91,6 @@ export function ProfileView({ rider, isSelf }: ProfileViewProps) {
                     <button type="button" onClick={() => router.push("/admin")} className="flex-1 md:flex-none min-h-11 px-4 border border-outline rounded-lg font-label-lg">Admin panel</button>
                   )}
                   <button type="button" onClick={() => setEditing(true)} className="btn btn-primary h-11 min-h-11 flex-1 md:flex-none">Edit profile</button>
-                  <PasswordCard compact />
                   <EnableNotifications />
                 </>
               ) : null}
@@ -122,6 +121,8 @@ export function ProfileView({ rider, isSelf }: ProfileViewProps) {
           ))}
         </div>
       )}
+
+      {isSelf && <AccountSettings />}
 
       {editing && <EditProfileModal onClose={() => setEditing(false)} />}
     </div>
