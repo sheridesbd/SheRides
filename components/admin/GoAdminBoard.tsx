@@ -14,7 +14,7 @@ export type AdminGoApplication = {
   role: "passenger" | "rider";
   status: "pending" | "approved" | "rejected" | "suspended";
   full_name: string;
-  nid_number: string;
+  nid_number: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
   license_number: string | null;
@@ -226,7 +226,7 @@ function PendingCard({ app }: { app: AdminGoApplication }) {
         </p>
       )}
       <p className="text-sm text-white/70">
-        {bikeText(app)} · {app.bike_plate ?? "no plate"}
+        {bikeText(app)} · {app.bike_plate || "—"}
       </p>
       <button type="button" onClick={() => setMore((v) => !v)} className="self-start text-sm font-semibold text-[#ddb7ff]">
         {more ? "Hide details" : "More details"}
@@ -754,7 +754,7 @@ export function GoAdminBoard({
                       )}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{app.full_name}</span>
-                        <span className="block truncate text-xs text-white/55">{bikeText(app)} · {app.bike_plate ?? "no plate"}</span>
+                        <span className="block truncate text-xs text-white/55">{bikeText(app)} · {app.bike_plate || "—"}</span>
                       </span>
                       {app.status === "suspended" && <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${CHIP.suspended}`}>Suspended</span>}
                       <Icon name="chevron_right" className="text-white/40" />

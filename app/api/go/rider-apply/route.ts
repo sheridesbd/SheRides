@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const p = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   if (p.p_role !== "rider" || p.p_declared_female !== true) return NextResponse.json({ error: "SheRides rides are for women only." }, { status: 400 });
   const nid = text(p.p_nid_number, 17);
-  if (!/^\d{10,17}$/.test(nid)) return NextResponse.json({ error: "Enter a valid NID number." }, { status: 400 });
+  if (nid && !/^\d{10,17}$/.test(nid)) return NextResponse.json({ error: "Enter a valid NID number." }, { status: 400 });
   const fullName = text(p.p_full_name, 80);
   if (fullName.length < 2) return NextResponse.json({ error: "Enter your full name." }, { status: 400 });
   const prefix = `${me}/go/`;
@@ -32,11 +32,11 @@ export async function POST(request: Request) {
   }
   const chassis = text(p.p_bike_chassis, 40).replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
   if (!text(p.p_bike_brand, 40)) return NextResponse.json({ error: "Add the bike brand." }, { status: 400 });
-  if (!/^[A-Z0-9-]{6,25}$/.test(chassis)) return NextResponse.json({ error: "Add a valid chassis number." }, { status: 400 });
+  if (chassis && !/^[A-Z0-9-]{6,25}$/.test(chassis)) return NextResponse.json({ error: "Add a valid chassis number." }, { status: 400 });
   const licenceNo = text(p.p_license_number, 40);
   const model = text(p.p_bike_model, 60);
   const plate = text(p.p_bike_plate, 30).toUpperCase();
-  if (!licenceNo || !model || !plate) return NextResponse.json({ error: "Add licence number, bike model and number plate." }, { status: 400 });
+  if (!model) return NextResponse.json({ error: "Add the bike model." }, { status: 400 });
 
   const { data: existing } = await admin.from("go_applications").select("status").eq("user_id", me).eq("role", "rider").maybeSingle();
   if (existing && (existing.status === "pending" || existing.status === "approved")) {
@@ -45,10 +45,10 @@ export async function POST(request: Request) {
   if (existing?.status === "suspended") return NextResponse.json({ error: "This account is suspended from SheRides rides. Contact an admin." }, { status: 403 });
 
   const row = {
-    user_id: me, role: "rider", status: "pending", full_name: fullName, nid_number: nid,
+    user_id: me, role: "rider", status: "pending", full_name: fullName, nid_number: nid || null,
     emergency_contact_name: text(p.p_emergency_name, 80) || null, emergency_contact_phone: text(p.p_emergency_phone, 20) || null,
-    nid_front_path: nidFront, nid_back_path: nidBack, selfie_path: selfieP, license_number: licenceNo, license_path: licence,
-    bike_brand: text(p.p_bike_brand, 40), bike_model: model, bike_plate: plate, bike_chassis: chassis, bike_papers_path: papers,
+    nid_front_path: nidFront, nid_back_path: nidBack, selfie_path: selfieP, license_number: licenceNo || null, license_path: licence,
+    bike_brand: text(p.p_bike_brand, 40), bike_model: model, bike_plate: plate || null, bike_chassis: chassis || null, bike_papers_path: papers,
     declared_female: true, admin_notes: null, reviewed_by: null, reviewed_at: null, updated_at: new Date().toISOString(),
   };
   const { error } = await admin.from("go_applications").upsert(row, { onConflict: "user_id,role" });

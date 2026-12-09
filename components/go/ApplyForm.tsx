@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CameraCapture } from "@/components/ui/CameraCapture";
 import { Icon } from "@/components/ui/Icon";
 import { useAuth } from "@/lib/auth-context";
-import { createSubmitLock, normalizeChassis, runGoApplicationSubmit, validateGoApplication } from "@/lib/go-application";
+import { createSubmitLock, runGoApplicationSubmit, validateGoApplication } from "@/lib/go-application";
 import { bikeBrandNames, bikeBrands, type BikeBrand } from "@/lib/bikes";
 import { uploadGoDocument, type GoRole } from "@/lib/go";
 import { createClient } from "@/lib/supabase/client";
@@ -14,6 +14,63 @@ const field =
   "h-10 w-full rounded-lg border border-surface-border bg-soft-off-white px-3 text-sm focus:outline-none focus:border-accent-magenta focus:ring-2 focus:ring-accent-magenta/20";
 const action =
   "inline-flex h-11 min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-sm font-semibold";
+
+function PhotoButtons({
+  file,
+  onPick,
+  capture = "environment",
+  label,
+}: {
+  file: File | null;
+  onPick: (file: File | null) => void;
+  capture?: "user" | "environment";
+  label: string;
+}) {
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const uploadRef = useRef<HTMLInputElement>(null);
+  const selfie = capture === "user";
+  return (
+    <>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => setCameraOpen(true)} className={`${action} bg-accent-magenta text-white`}>
+          <Icon name={selfie ? "photo_camera_front" : "photo_camera"} size={18} />
+          {file ? "Retake" : "Take photo"}
+        </button>
+        <button type="button" onClick={() => uploadRef.current?.click()} className={`${action} border border-surface-border bg-surface`}>
+          <Icon name="upload_file" size={18} />
+          Upload
+        </button>
+      </div>
+      <input
+        ref={uploadRef}
+        type="file"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        accept={selfie ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"}
+        aria-label={label}
+        onChange={(event) => {
+          const selected = event.target.files?.[0];
+          if (selected) onPick(selected);
+          event.currentTarget.value = "";
+        }}
+      />
+      <CameraCapture
+        open={cameraOpen}
+        facing={selfie ? "user" : "environment"}
+        guide={selfie ? "face" : "card"}
+        title={label}
+        allowSwitch={!selfie}
+        onCapture={onPick}
+        onClose={() => setCameraOpen(false)}
+        onFallbackUpload={() => {
+          setCameraOpen(false);
+          uploadRef.current?.click();
+        }}
+      />
+    </>
+  );
+}
 
 function FilePick({
   label,
@@ -31,10 +88,7 @@ function FilePick({
   capture?: "user" | "environment";
   required?: boolean;
 }) {
-  const [cameraOpen, setCameraOpen] = useState(false);
-  const uploadRef = useRef<HTMLInputElement>(null);
   const selfie = capture === "user";
-  const acceptsPdf = !selfie;
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-dashed border-surface-border bg-soft-off-white p-2">
@@ -49,45 +103,33 @@ function FilePick({
           {file ? <span className="block truncate text-xs text-secondary">✓ {file.name}</span> : hint ? <span className="block text-xs text-secondary">{hint}</span> : null}
         </span>
       </div>
+      <PhotoButtons file={file} onPick={onPick} capture={capture} label={label} />
+    </div>
+  );
+}
 
-      <div className="flex gap-2">
-        <button type="button" onClick={() => setCameraOpen(true)} className={`${action} bg-accent-magenta text-white`}>
-          <Icon name={selfie ? "photo_camera_front" : "photo_camera"} size={18} />
-          {file ? "Retake" : "Take photo"}
-        </button>
-        <button type="button" onClick={() => uploadRef.current?.click()} className={`${action} border border-surface-border bg-surface`}>
-          <Icon name="upload_file" size={18} />
-          Upload
-        </button>
+function NidCard({
+  front,
+  back,
+  onFront,
+  onBack,
+}: {
+  front: File | null;
+  back: File | null;
+  onFront: (file: File | null) => void;
+  onBack: (file: File | null) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-dashed border-surface-border bg-soft-off-white p-2">
+      <span className="text-sm font-semibold leading-tight">NID card <span className="text-accent-magenta">*</span></span>
+      <div className="flex flex-col gap-1">
+        <span className="text-xs font-semibold text-secondary">Front {front ? <span className="font-normal">✓ {front.name}</span> : null}</span>
+        <PhotoButtons file={front} onPick={onFront} label="NID card front" />
       </div>
-
-      <input
-        ref={uploadRef}
-        type="file"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-        accept={acceptsPdf ? "image/jpeg,image/png,image/webp,application/pdf" : "image/jpeg,image/png,image/webp"}
-        onChange={(event) => {
-          const selected = event.target.files?.[0];
-          if (selected) onPick(selected);
-          event.currentTarget.value = "";
-        }}
-      />
-
-      <CameraCapture
-        open={cameraOpen}
-        facing={selfie ? "user" : "environment"}
-        guide={selfie ? "face" : "card"}
-        title={label}
-        allowSwitch={!selfie}
-        onCapture={onPick}
-        onClose={() => setCameraOpen(false)}
-        onFallbackUpload={() => {
-          setCameraOpen(false);
-          uploadRef.current?.click();
-        }}
-      />
+      <div className="flex flex-col gap-1">
+        <span className="text-xs font-semibold text-secondary">Back <span className="font-normal text-tertiary">optional</span> {back ? <span className="font-normal">✓ {back.name}</span> : null}</span>
+        <PhotoButtons file={back} onPick={onBack} label="NID card back" />
+      </div>
     </div>
   );
 }
@@ -106,18 +148,14 @@ export function ApplyForm({ role }: { role: GoRole }) {
   const { user } = useAuth();
 
   const [fullName, setFullName] = useState(user?.fullName ?? "");
-  const [nid, setNid] = useState(() => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("nid")?.replace(/\D/g, "").slice(0, 17) ?? ""));
   const [emergencyName, setEmergencyName] = useState("");
   const [emergencyPhone, setEmergencyPhone] = useState("");
   const [nidFront, setNidFront] = useState<File | null>(null);
   const [nidBack, setNidBack] = useState<File | null>(null);
   const [selfie, setSelfie] = useState<File | null>(null);
-  const [licenseNo, setLicenseNo] = useState("");
   const [licenseFile, setLicenseFile] = useState<File | null>(null);
   const [bikeBrand, setBikeBrand] = useState("");
   const [bikeModel, setBikeModel] = useState("");
-  const [bikePlate, setBikePlate] = useState("");
-  const [bikeChassis, setBikeChassis] = useState("");
   const [bikePapers, setBikePapers] = useState<File | null>(null);
   const [declared, setDeclared] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -133,18 +171,18 @@ export function ApplyForm({ role }: { role: GoRole }) {
       role,
       userId: user?.id ?? null,
       fullName,
-      nid,
+      nid: "",
       emergencyName,
       emergencyPhone,
       hasNidFront: Boolean(nidFront),
       hasNidBack: Boolean(nidBack),
       hasSelfie: Boolean(selfie),
-      licenseNo,
+      licenseNo: "",
       hasLicenseFile: Boolean(licenseFile),
       bikeBrand,
       bikeModel,
-      bikePlate,
-      bikeChassis,
+      bikePlate: "",
+      bikeChassis: "",
       hasBikePapers: Boolean(bikePapers),
       declared,
     };
@@ -228,22 +266,19 @@ export function ApplyForm({ role }: { role: GoRole }) {
       )}
 
       <form id="go-apply-form" onSubmit={(event) => void submit(event)} className="mt-3 flex flex-col gap-2 pb-3">
-        <Section title="1. Your identity">
+        <Section title="Your identity">
           <input value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={80} placeholder="Full name (as on NID)" aria-label="Full name (as on NID)" className={field} />
-          <input value={nid} onChange={(e) => setNid(e.target.value.replace(/\D/g, "").slice(0, 17))} inputMode="numeric" placeholder="NID number" aria-label="NID number" className={field} />
           <FilePick label="Selfie" file={selfie} onPick={setSelfie} capture="user" />
-          <FilePick label="NID card" hint="Front" file={nidFront} onPick={setNidFront} capture="environment" />
-          <FilePick label="NID back" file={nidBack} onPick={setNidBack} capture="environment" required={false} />
+          <NidCard front={nidFront} back={nidBack} onFront={setNidFront} onBack={setNidBack} />
         </Section>
 
-        <Section title="2. Emergency contact">
+        <Section title="Emergency contact">
           <input value={emergencyName} onChange={(e) => setEmergencyName(e.target.value)} maxLength={80} placeholder="Contact name" aria-label="Emergency contact name" className={field} />
           <input value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} inputMode="tel" placeholder="01XXXXXXXXX" aria-label="Emergency phone" className={field} />
         </Section>
 
         {role === "rider" && (
-          <Section title="3. Licence and bike">
-            <input value={licenseNo} onChange={(e) => setLicenseNo(e.target.value)} maxLength={40} placeholder="Licence number" aria-label="Driving licence number" className={field} />
+          <Section title="Licence">
             <FilePick label="Driving licence" file={licenseFile} onPick={setLicenseFile} />
             <p className="text-sm font-semibold">Bike details</p>
             <input value={bikeBrand} onChange={(e) => setBikeBrand(e.target.value)} maxLength={40} list="sr-bike-brands" autoComplete="off" placeholder="Brand" aria-label="Bike brand" className={field} />
@@ -254,8 +289,6 @@ export function ApplyForm({ role }: { role: GoRole }) {
             <datalist id="sr-bike-models">
               {(bikeBrands[bikeBrand as BikeBrand] ?? []).map((name) => <option key={name} value={name} />)}
             </datalist>
-            <input value={bikePlate} onChange={(e) => setBikePlate(e.target.value)} maxLength={30} placeholder="Number plate" aria-label="Number plate" className={field} />
-            <input value={bikeChassis} onChange={(e) => setBikeChassis(normalizeChassis(e.target.value).slice(0, 25))} maxLength={25} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Chassis number" aria-label="Chassis number" className={`${field} font-mono`} />
             <FilePick label="Bike papers" file={bikePapers} onPick={setBikePapers} />
           </Section>
         )}

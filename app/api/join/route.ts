@@ -71,10 +71,10 @@ export async function POST(request: Request) {
   const chassis = text(form, "bikeChassis", 40).replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
   let nidFront: File | null = null, nidBack: File | null = null, licence: File | null = null, papers: File | null = null;
   if (rider) {
-    if (!/^\d{10,17}$/.test(nid)) return NextResponse.json({ error: "সঠিক NID নম্বর দিন (১০–১৭ সংখ্যা)।" }, { status: 400 });
+    if (nid && !/^\d{10,17}$/.test(nid)) return NextResponse.json({ error: "সঠিক NID নম্বর দিন (১০–১৭ সংখ্যা)।" }, { status: 400 });
     if (!emergencyName || !/^(\+?88)?01[3-9]\d{8}$/.test(emergencyPhone)) return NextResponse.json({ error: "জরুরি যোগাযোগের নাম ও সঠিক মোবাইল নম্বর দিন।" }, { status: 400 });
-    if (!licenceNo || !bikeBrand || !bikeModel || !bikePlate) return NextResponse.json({ error: "লাইসেন্স নম্বর, বাইকের ব্র্যান্ড, মডেল ও নম্বর প্লেট দিন।" }, { status: 400 });
-    if (!/^[A-Z0-9-]{6,25}$/.test(chassis)) return NextResponse.json({ error: "সঠিক chassis নম্বর দিন (৬–২৫ অক্ষর বা সংখ্যা)।" }, { status: 400 });
+    if (!bikeBrand || !bikeModel) return NextResponse.json({ error: "বাইকের ব্র্যান্ড ও মডেল দিন।" }, { status: 400 });
+    if (chassis && !/^[A-Z0-9-]{6,25}$/.test(chassis)) return NextResponse.json({ error: "সঠিক chassis নম্বর দিন (৬–২৫ অক্ষর বা সংখ্যা)।" }, { status: 400 });
     const files = [
       fileOf(form, "nidFront", DOC, "NID-এর সামনের ছবি", true),
       fileOf(form, "nidBack", DOC, "NID-এর পেছনের ছবি", false),
@@ -133,11 +133,11 @@ export async function POST(request: Request) {
     const selfiePath = await put(rider ? "selfie" : "passenger-selfie", selfie.file);
     if (rider) {
       const row = {
-        user_id: uid, role: "rider", status: "pending", full_name: name, nid_number: nid,
+        user_id: uid, role: "rider", status: "pending", full_name: name, nid_number: nid || null,
         emergency_contact_name: emergencyName, emergency_contact_phone: emergencyPhone,
         nid_front_path: await put("nid-front", nidFront), nid_back_path: await put("nid-back", nidBack), selfie_path: selfiePath,
-        license_number: licenceNo, license_path: await put("licence", licence),
-        bike_brand: bikeBrand, bike_model: bikeModel, bike_plate: bikePlate, bike_chassis: chassis, bike_papers_path: await put("bike-papers", papers),
+        license_number: licenceNo || null, license_path: await put("licence", licence),
+        bike_brand: bikeBrand, bike_model: bikeModel, bike_plate: bikePlate || null, bike_chassis: chassis || null, bike_papers_path: await put("bike-papers", papers),
         declared_female: true, admin_notes: conflictNote,
       };
       const { error } = await admin.from("go_applications").insert(row);
