@@ -52,6 +52,7 @@ body {
 }
 
 body {
+  line-height: 1.65;
   transition: background-color 0.3s ease, color 0.3s ease;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
