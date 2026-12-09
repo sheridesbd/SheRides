@@ -17,16 +17,17 @@ async function approveProfile(admin: AdminClient, userId: string): Promise<strin
 }
 
 /** Selfie link for one approved passenger (signed for 10 minutes, loaded only when staff open her). */
-export async function passengerSelfie(userId: string): Promise<{ url: string | null; error?: string }> {
+export async function passengerSelfie(userId: string): Promise<{ url: string | null; nid?: string | null; error?: string }> {
   if (!UUID.test(userId)) return { url: null, error: "Invalid request." };
   await requirePermission("review");
   const admin = createAdminClient();
   if (!admin) return { url: null };
   const { data } = await admin.auth.admin.getUserById(userId);
   const path = data.user?.user_metadata?.selfie_path as string | undefined;
-  if (!path) return { url: null };
-  const { data: signed } = await admin.storage.from("verifications").createSignedUrl(path, 600);
-  return { url: signed?.signedUrl ?? null };
+  const nidPath = data.user?.user_metadata?.nid_front_path as string | undefined;
+  const sign = async (p?: string) => (p ? ((await admin.storage.from("verifications").createSignedUrl(p, 600)).data?.signedUrl ?? null) : null);
+  const [url, nid] = await Promise.all([sign(path), sign(nidPath)]);
+  return { url, nid };
 }
 
 export type MemberLogin = {

@@ -136,7 +136,7 @@ test("service worker updates itself and does not cache api or auth", () => {
   assert.match(sw, /notificationclick/);
   assert.match(sw, /নতুন রাইড রিকোয়েস্ট/);
   const register = readFileSync(new URL("../components/pwa/RegisterSW.tsx", import.meta.url), "utf8");
-  assert.match(register, /নতুন update এসেছে/);
+  assert.match(register, /SheRides Update/);
   assert.match(register, /SKIP_WAITING/);
   const profile = readFileSync(new URL("../components/profile/ProfileView.tsx", import.meta.url), "utf8");
   assert.match(profile, /EnableNotifications/);

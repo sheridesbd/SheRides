@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { forgetPhone } from "./remembered-phone";
 import { validateDateOfBirth } from "./birthday";
 import { riderFromProfile } from "./profile";
 import { authEmailForIdentifier, isPhoneAuthEmail, parseMemberIdentifier } from "./phone";
@@ -169,7 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return {};
     },
     async signOut() {
-      setUser(null); const supabase = createClient(); if (supabase) await supabase.auth.signOut();
+      setUser(null); forgetPhone(); const supabase = createClient(); if (supabase) await supabase.auth.signOut();
       if (typeof window !== "undefined") window.location.assign("/login");
     },
   }), [user, loading, mapUser]);

@@ -111,11 +111,12 @@ export function PassengerJoin({ phone: givenPhone = "", onChangeNumber }: { phon
   const [name, setName] = useState("");
   const [phone, setPhone] = useState(() => startingPhone(givenPhone));
   const [selfie, setSelfie] = useState<File | null>(null);
+  const [nidPhoto, setNidPhoto] = useState<File | null>(null);
   const [declared, setDeclared] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [known, setKnown] = useState(false);
-  const [invalid, setInvalid] = useState<{ name?: string; phone?: string; selfie?: string; declared?: string }>({});
+  const [invalid, setInvalid] = useState<{ name?: string; phone?: string; nid?: string; selfie?: string; declared?: string }>({});
   const lockedPhone = Boolean(givenPhone) && !memberPhoneError(givenPhone);
 
   function identityErrors() {
@@ -138,11 +139,12 @@ export function PassengerJoin({ phone: givenPhone = "", onChangeNumber }: { phon
     }
     const next = {
       ...identityErrors(),
+      nid: nidPhoto ? undefined : "NID card-এর ছবি দিন। / Add a photo of your NID card.",
       selfie: selfie ? undefined : "একটা selfie তুলুন। / Take a selfie.",
       declared: declared ? undefined : "ঘোষণাটি টিক দিন। / Tick the declaration.",
     };
     setInvalid(next);
-    if (next.name || next.phone || next.selfie || next.declared) return;
+    if (next.name || next.phone || next.nid || next.selfie || next.declared) return;
     setBusy(true);
     const form = new FormData();
     form.set("kind", "passenger");
@@ -150,6 +152,7 @@ export function PassengerJoin({ phone: givenPhone = "", onChangeNumber }: { phon
     form.set("phone", phone);
     form.set("declared", "1");
     form.set("selfie", selfie!);
+    form.set("nidFront", nidPhoto!);
     const out = await send(form);
     if (out.signedIn) {
       window.location.replace("/");
@@ -183,6 +186,8 @@ export function PassengerJoin({ phone: givenPhone = "", onChangeNumber }: { phon
         </>
       ) : (
         <>
+          <PickFile label="NID card-এর ছবি / NID card photo" hint="সামনের দিক, নাম আর ছবি যেন পরিষ্কার দেখা যায়।" file={nidPhoto} onPick={(file) => { setNidPhoto(file); setInvalid((s) => ({ ...s, nid: undefined })); }} />
+          <FieldError id="ride-nid-error" text={invalid.nid} />
           <PickFile label="Selfie" file={selfie} onPick={(file) => { setSelfie(file); setInvalid((s) => ({ ...s, selfie: undefined })); }} selfie />
           <FieldError id="ride-selfie-error" text={invalid.selfie} />
           <label className="flex items-start gap-2 text-sm text-[#2f2347]">

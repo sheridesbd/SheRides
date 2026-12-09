@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { PassengerJoin, RiderJoin } from "@/components/auth/JoinForms";
-import { MemberGate } from "@/components/auth/MemberAccess";
+import { MemberGate, enterWithPhone } from "@/components/auth/MemberAccess";
 import { ApplyForm } from "@/components/go/ApplyForm";
 import { GoHub } from "@/components/go/GoHub";
 import { RideDetails } from "@/components/go/RideDetails";
@@ -12,6 +12,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
 import { useAuth } from "@/lib/auth-context";
 import { createClient } from "@/lib/supabase/client";
+import { forgetPhone, rememberPhone, rememberedPhone } from "@/lib/remembered-phone";
 import "./public-app.css";
 
 export function PublicApp() {
@@ -27,6 +28,33 @@ export function PublicApp() {
   // Like Uber: once she is in, opening the app goes straight to work.
   // Captain → Rider Mode (ride requests). Passenger → where from / where to.
   const autoOpen = !flow && !wantsHome && Boolean(user) && !staff;
+
+  // Registered once = never again. Keep her number on this phone; if the session is lost,
+  // reopen her account with it instead of asking for the number or the form again.
+  const [reopening, setReopening] = useState(false);
+  useEffect(() => {
+    if (!user || staff) return;
+    const supabase = createClient();
+    if (!supabase) return;
+    void supabase.from("member_phones").select("phone").eq("user_id", user.id).maybeSingle().then(({ data }) => rememberPhone(data?.phone as string | undefined));
+  }, [user, staff]);
+  useEffect(() => {
+    if (loading || user) return;
+    const phone = rememberedPhone();
+    if (!phone) return;
+    let gone = false;
+    setReopening(true);
+    void enterWithPhone(phone).then((out) => {
+      if (gone) return;
+      if (out.signedIn) {
+        window.location.replace(window.location.href);
+        return;
+      }
+      if (out.exists === false || out.error) forgetPhone();
+      setReopening(false);
+    });
+    return () => { gone = true; };
+  }, [loading, user]);
   useEffect(() => {
     if (!autoOpen || !user) return;
     let gone = false;
@@ -40,7 +68,7 @@ export function PublicApp() {
     return () => { gone = true; };
   }, [autoOpen, user, router]);
 
-  if (!flow && (loading || autoOpen)) {
+  if (reopening || (!flow && (loading || autoOpen))) {
     return (
       <main className="public-app public-app-home">
         <div className="public-entry">
