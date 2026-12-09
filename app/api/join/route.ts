@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { normalizeBdPhone, phoneAuthEmail } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createMember, findMemberId, openMemberByPhone, openSession } from "@/lib/server/member-session";
+import { notifyStaffOfSignup } from "@/lib/server/admin-push";
 import { checkUploadedFile } from "@/lib/server/upload-guard";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ function fileOf(form: FormData, key: string, allowed: Set<string>, label: string
 
 /**
  * Public sign-up, one step. No sign-in and no recovery screen.
- * - kind=passenger: name + mobile + selfie. Waits in the admin member queue.
+ * - kind=passenger: name + mobile + selfie. She can book immediately. Staff still get an alert.
  * - kind=rider: the whole rider application at once. Waits in the admin applications list.
  * A mobile number that already belongs to someone signs that account in on this phone.
  * One number never becomes two accounts.
@@ -107,7 +108,7 @@ export async function POST(request: Request) {
   const email = conflictOwner ? `review-${crypto.randomUUID()}@review.sherides.online` : phoneAuthEmail(phone);
   // A review-only record carries no phone in its metadata, so it cannot take over or duplicate the number.
   const meta: Record<string, string> = conflictOwner ? { full_name: name, claimed_phone: phone, phone_conflict_with: conflictOwner } : { full_name: name, username: phone, phone };
-  const made = await createMember(admin, email, meta, false);
+  const made = await createMember(admin, email, meta, !rider);
   if (made.error || !made.id) {
     const raced = /already|registered|duplicate|exists/i.test(made.error ?? "");
     if (raced) {
@@ -142,9 +143,11 @@ export async function POST(request: Request) {
       };
       const { error } = await admin.from("go_applications").insert(row);
       if (error) throw new Error("save");
+      await notifyStaffOfSignup(admin, { userId: uid, name, kind: "partner" }).catch(() => undefined);
     } else {
       const { error } = await admin.auth.admin.updateUserById(uid, { user_metadata: { ...meta, selfie_path: selfiePath } });
       if (error) throw new Error("save");
+      await notifyStaffOfSignup(admin, { userId: uid, name, kind: "passenger" }).catch(() => undefined);
     }
   } catch {
     // Nothing half-made is left behind: only this request's own new record and files are removed.
