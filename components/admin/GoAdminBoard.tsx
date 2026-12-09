@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, closeResetRequest, deleteApplicationDocument, memberLogin, memberLoginLink, passengerSelfie, reviewGoApplication, reviewMember } from "@/app/admin/go/actions";
+import { adminAssignGoRide, adminSetRideFare, adminCancelGoRide, closeResetRequest, reviewPhoneChange, deleteApplicationDocument, memberLogin, memberLoginLink, passengerSelfie, reviewGoApplication, reviewMember } from "@/app/admin/go/actions";
 import type { MemberLogin } from "@/app/admin/go/actions";
 import { ResetPasswordControls } from "@/components/admin/ResetPasswordControls";
 import { Icon } from "@/components/ui/Icon";
@@ -29,6 +29,8 @@ export type AdminGoApplication = {
 };
 
 export type AdminResetRequest = { id: string; user_id: string; phone: string; created_at: string; full_name: string };
+
+export type AdminPhoneChange = { id: string; user_id: string; old_phone: string | null; new_phone: string; created_at: string; full_name: string; avatar: string | null };
 
 export type AdminPassenger = { id: string; full_name: string; phone: string | null; created_at: string };
 
@@ -463,6 +465,54 @@ function ResetCard({ request, canSendLink }: { request: AdminResetRequest; canSe
   );
 }
 
+function PhoneChangeCard({ request }: { request: AdminPhoneChange }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  async function act(status: "approved" | "rejected") {
+    setBusy(true);
+    setError(null);
+    const result = await reviewPhoneChange(request.id, status, reason);
+    setBusy(false);
+    if (result.error) setError(result.error);
+    else router.refresh();
+  }
+  return (
+    <article className="flex flex-col gap-3 rounded-2xl border border-[#A855F7] bg-[#1f1f24] p-4 text-[#e4e1e9]">
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="truncate text-lg font-bold">{request.full_name}</h3>
+          <p className="text-sm text-white/60">মোবাইল নম্বর বদলাতে চান</p>
+        </div>
+        <span className="shrink-0 text-xs text-white/50">{when(request.created_at)}</span>
+      </div>
+      <p className="text-sm">
+        <span className="text-white/60">পুরনো:</span> {showMobile(request.old_phone) ?? "—"} <span className="mx-1">→</span>
+        <span className="text-white/60">নতুন:</span> <span className="font-bold">{showMobile(request.new_phone)}</span>
+      </p>
+      {rejecting && (
+        <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Reject করার কারণ (সে দেখতে পাবে)" aria-label="Reason" className="h-11 rounded-xl border border-white/15 bg-black/30 px-3 text-sm" />
+      )}
+      {error && <p className="text-sm text-[#ffb4ab]" role="alert">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        {!rejecting && (
+          <button type="button" disabled={busy} onClick={() => void act("approved")} className="h-11 rounded-full bg-[#3ddc84] px-5 text-sm font-bold text-black disabled:opacity-50">
+            {busy ? "Saving…" : "Approve"}
+          </button>
+        )}
+        <button type="button" disabled={busy} onClick={() => (rejecting ? void act("rejected") : setRejecting(true))} className="h-11 rounded-full border border-white/15 px-5 text-sm font-semibold disabled:opacity-50">
+          {rejecting ? "Reject পাঠান" : "Reject"}
+        </button>
+        {rejecting && (
+          <button type="button" disabled={busy} onClick={() => setRejecting(false)} className="h-11 px-3 text-sm text-white/60">Cancel</button>
+        )}
+      </div>
+    </article>
+  );
+}
+
 function RiderDetail({ app, rides, onBack, canResetPassword }: { app: AdminGoApplication; rides: AdminGoRide[]; onBack: () => void; canResetPassword: boolean }) {
   const done = rides.filter((r) => r.status === "completed");
   const rated = done.filter((r) => r.rider_rating != null);
@@ -648,6 +698,7 @@ export function GoAdminBoard({
   members,
   passengers = [],
   resets = [],
+  phoneChanges = [],
   rides,
   queue,
   captains,
@@ -658,6 +709,7 @@ export function GoAdminBoard({
   members: AdminWaitingMember[];
   passengers?: AdminPassenger[];
   resets?: AdminResetRequest[];
+  phoneChanges?: AdminPhoneChange[];
   rides: AdminGoRide[];
   queue: QueuedRide[];
   captains: ApprovedCaptain[];
@@ -688,7 +740,7 @@ export function GoAdminBoard({
   const rideCount = queue.length + live.length;
 
   const tabs: { id: Tab; label: string; n: number }[] = [
-    { id: "pending", label: "Pending", n: pending.length + members.length + resets.length },
+    { id: "pending", label: "Pending", n: pending.length + members.length + resets.length + phoneChanges.length },
     { id: "riders", label: "Riders", n: team.length },
     { id: "passengers", label: "Passengers", n: passengers.length },
     { id: "rides", label: "Rides", n: rideCount },
@@ -715,9 +767,10 @@ export function GoAdminBoard({
       </div>
 
       {tab === "pending" &&
-        (pending.length + members.length + resets.length ? (
+        (pending.length + members.length + resets.length + phoneChanges.length ? (
           <>
             {resets.map((r) => <ResetCard key={r.id} request={r} canSendLink={canResetPassword} />)}
+            {phoneChanges.map((r) => <PhoneChangeCard key={r.id} request={r} />)}
             {pending.map((app) => <PendingCard key={app.id} app={app} />)}
             {members.map((member) => <MemberCard key={member.id} member={member} />)}
           </>
