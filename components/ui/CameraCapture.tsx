@@ -435,7 +435,7 @@ export function CameraCapture({
             <p className="font-label-lg truncate">{shot ? "Check your photo" : title}</p>
             {!shot && !error && !askFirst && (
               <p className="text-[12px] text-white/75 truncate">
-                {isFace ? "Look straight at the camera" : "Whole card inside the frame · 1.58 : 1"}
+                {isFace ? "Look straight at the camera" : "Whole card inside the frame"}
               </p>
             )}
           </div>

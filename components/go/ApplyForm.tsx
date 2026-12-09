@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CameraCapture } from "@/components/ui/CameraCapture";
 import { Icon } from "@/components/ui/Icon";
 import { useAuth } from "@/lib/auth-context";
@@ -11,7 +11,9 @@ import { uploadGoDocument, type GoRole } from "@/lib/go";
 import { createClient } from "@/lib/supabase/client";
 
 const field =
-  "w-full bg-soft-off-white border border-surface-border rounded-xl px-4 py-3 font-body-md focus:outline-none focus:border-accent-magenta focus:ring-2 focus:ring-accent-magenta/20";
+  "h-10 w-full rounded-lg border border-surface-border bg-soft-off-white px-3 text-sm focus:outline-none focus:border-accent-magenta focus:ring-2 focus:ring-accent-magenta/20";
+const action =
+  "inline-flex h-11 min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-sm font-semibold";
 
 function FilePick({
   label,
@@ -22,7 +24,7 @@ function FilePick({
   required = true,
 }: {
   label: string;
-  hint: string;
+  hint?: string;
   file: File | null;
   onPick: (file: File | null) => void;
   /** "user" = selfie (front camera or gallery), "environment" = document (back camera + upload) */
@@ -35,45 +37,29 @@ function FilePick({
   const acceptsPdf = !selfie;
 
   return (
-    <div className="rounded-xl border border-dashed border-surface-border bg-soft-off-white p-4 flex flex-col gap-3">
-      <div className="flex items-center gap-4">
-        <span className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${file ? "bg-green-600 text-white" : "bg-accent-magenta/10 text-accent-magenta"}`}>
-          <Icon name={file ? "check" : selfie ? "photo_camera_front" : "badge"} />
+    <div className="flex flex-col gap-2 rounded-lg border border-dashed border-surface-border bg-soft-off-white p-2">
+      <div className="flex items-center gap-2">
+        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${file ? "bg-green-600 text-white" : "bg-accent-magenta/10 text-accent-magenta"}`}>
+          <Icon name={file ? "check" : selfie ? "photo_camera_front" : "badge"} size={18} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-label-lg">
-            {label} {required ? <span className="text-accent-magenta">*</span> : <span className="text-tertiary font-body-sm">(optional)</span>}
+          <span className="block text-sm font-semibold leading-tight">
+            {label} {required ? <span className="text-accent-magenta">*</span> : <span className="text-xs font-normal text-tertiary">optional</span>}
           </span>
-          <span className="block font-body-sm text-secondary truncate">{file ? `✓ ${file.name}` : hint}</span>
+          {file ? <span className="block truncate text-xs text-secondary">✓ {file.name}</span> : hint ? <span className="block text-xs text-secondary">{hint}</span> : null}
         </span>
       </div>
 
       <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => setCameraOpen(true)}
-          className="flex-1 h-12 rounded-full bg-accent-magenta text-white font-label-lg inline-flex items-center justify-center gap-2"
-        >
-          <Icon name={selfie ? "photo_camera_front" : "photo_camera"} size={20} />
-          {file ? "Retake" : selfie ? "Take selfie" : "Take photo"}
+        <button type="button" onClick={() => setCameraOpen(true)} className={`${action} bg-accent-magenta text-white`}>
+          <Icon name={selfie ? "photo_camera_front" : "photo_camera"} size={18} />
+          {file ? "Retake" : "Take photo"}
         </button>
-        {!selfie && (
-          <button
-            type="button"
-            onClick={() => uploadRef.current?.click()}
-            className="flex-1 h-12 rounded-full border border-surface-border bg-surface font-label-lg inline-flex items-center justify-center gap-2"
-          >
-            <Icon name="upload_file" size={20} />
-            Upload
-          </button>
-        )}
+        <button type="button" onClick={() => uploadRef.current?.click()} className={`${action} border border-surface-border bg-surface`}>
+          <Icon name="upload_file" size={18} />
+          Upload
+        </button>
       </div>
-
-      {selfie && (
-        <button type="button" onClick={() => uploadRef.current?.click()} className="self-start text-sm font-semibold underline">
-          Having trouble with live camera? Upload photo from gallery
-        </button>
-      )}
 
       <input
         ref={uploadRef}
@@ -106,22 +92,10 @@ function FilePick({
   );
 }
 
-function StepHeading({ n, title, sub }: { n: number; title: string; sub: string }) {
-  return (
-    <div className="flex items-start gap-3">
-      <span className="mt-0.5 h-7 w-7 shrink-0 rounded-full bg-accent-magenta text-white text-[13px] font-bold inline-flex items-center justify-center">{n}</span>
-      <div className="min-w-0">
-        <p className="font-label-lg">Step {n} · {title}</p>
-        <p className="font-body-sm text-secondary">{sub}</p>
-      </div>
-    </div>
-  );
-}
-
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="card-surface p-4 flex flex-col gap-4">
-      <h2 className="font-headline-md text-[20px] font-bold">{title}</h2>
+    <section className="card-surface flex flex-col gap-2 !rounded-xl p-3">
+      <h2 className="text-base font-bold leading-tight">{title}</h2>
       {children}
     </section>
   );
@@ -151,31 +125,6 @@ export function ApplyForm({ role }: { role: GoRole }) {
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lockRef = useRef(createSubmitLock());
-  const barRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    document.body.dataset.goApply = "open";
-    return () => {
-      delete document.body.dataset.goApply;
-    };
-  }, []);
-
-  useEffect(() => {
-    const bar = barRef.current;
-    const viewport = window.visualViewport;
-    if (!bar || !viewport) return;
-    const place = () => {
-      const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-      bar.style.transform = covered > 0 ? `translateY(-${covered}px)` : "";
-    };
-    place();
-    viewport.addEventListener("resize", place);
-    viewport.addEventListener("scroll", place);
-    return () => {
-      viewport.removeEventListener("resize", place);
-      viewport.removeEventListener("scroll", place);
-    };
-  }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -269,98 +218,68 @@ export function ApplyForm({ role }: { role: GoRole }) {
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto px-container-margin-mobile lg:px-0 py-6">
+    <div className="mx-auto w-full max-w-2xl px-3 py-3 lg:px-0">
 
-      <p className="font-label-caps text-label-caps text-accent-magenta mb-2">WOMEN-ONLY VERIFICATION</p>
-      <h1 className="font-headline-xl text-headline-xl mb-2">
+      <h1 className="text-2xl font-bold leading-tight">
         {role === "rider" ? "Become a SheRides rider" : "Get verified to book rides"}
       </h1>
-      <p className="font-body-md text-secondary mb-8">
-        SheRides rides are only for women. An admin checks your face, name and NID by hand before you can{" "}
-        {role === "rider" ? "carry passengers" : "book a ride"}. Your documents are stored privately and only admins can see them.
-      </p>
+      {role === "rider" && (
+        <p className="mt-1 text-sm text-secondary">SheRides rides are only for women. An admin checks your face, name and NID.</p>
+      )}
 
-      <form id="go-apply-form" onSubmit={(event) => void submit(event)} className="flex flex-col gap-3 pb-36 lg:pb-32">
+      <form id="go-apply-form" onSubmit={(event) => void submit(event)} className="mt-3 flex flex-col gap-2 pb-3">
         <Section title="1. Your identity">
-          <input value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={80} placeholder="Full name (as on NID)" className={field} />
-          <input value={nid} onChange={(e) => setNid(e.target.value.replace(/\D/g, "").slice(0, 17))} inputMode="numeric" placeholder="NID number" className={field} />
-          <div className="space-y-6 pt-2">
-            <div className="space-y-3">
-              <StepHeading n={1} title="Face photo" sub="Use the front camera with your face inside the oval, or upload a clear selfie." />
-              <FilePick
-                label="Selfie"
-                hint="Opens the front camera with a face guide."
-                file={selfie}
-                onPick={setSelfie}
-                capture="user"
-              />
-            </div>
-            <div className="space-y-3">
-              <StepHeading n={2} title="NID card" sub="Back camera, card inside the 1.58 : 1 frame. Or upload a clear photo / PDF." />
-              <FilePick label="NID front" hint="Clear photo, all 4 corners visible" file={nidFront} onPick={setNidFront} capture="environment" />
-              <FilePick label="NID back" hint="Back side of the card" file={nidBack} onPick={setNidBack} capture="environment" required={false} />
-            </div>
-          </div>
+          <input value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={80} placeholder="Full name (as on NID)" aria-label="Full name (as on NID)" className={field} />
+          <input value={nid} onChange={(e) => setNid(e.target.value.replace(/\D/g, "").slice(0, 17))} inputMode="numeric" placeholder="NID number" aria-label="NID number" className={field} />
+          <FilePick label="Selfie" file={selfie} onPick={setSelfie} capture="user" />
+          <FilePick label="NID card" hint="Front" file={nidFront} onPick={setNidFront} capture="environment" />
+          <FilePick label="NID back" file={nidBack} onPick={setNidBack} capture="environment" required={false} />
         </Section>
 
         <Section title="2. Emergency contact">
-          <p className="font-body-sm text-secondary -mt-2">A trusted contact for the SheRides admin team. The number is not shown to captains.</p>
-          <input value={emergencyName} onChange={(e) => setEmergencyName(e.target.value)} maxLength={80} placeholder="Name (e.g. Mother, Sister)" className={field} />
-          <input value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} inputMode="tel" placeholder="01XXXXXXXXX" className={field} />
+          <input value={emergencyName} onChange={(e) => setEmergencyName(e.target.value)} maxLength={80} placeholder="Contact name" aria-label="Emergency contact name" className={field} />
+          <input value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} inputMode="tel" placeholder="01XXXXXXXXX" aria-label="Emergency phone" className={field} />
         </Section>
 
         {role === "rider" && (
-          <Section title="3. Licence & bike">
-            <input value={licenseNo} onChange={(e) => setLicenseNo(e.target.value)} maxLength={40} placeholder="Driving licence number" className={field} />
-            <FilePick label="Driving licence" hint="Photo or PDF" file={licenseFile} onPick={setLicenseFile} />
-            <p className="font-label-lg text-sm font-bold pt-2">Bike details</p>
-            <input value={bikeBrand} onChange={(e) => setBikeBrand(e.target.value)} maxLength={40} list="sr-bike-brands" autoComplete="off" placeholder="Brand (e.g. Yamaha, Honda, TVS)" aria-label="Bike brand" className={field} />
+          <Section title="3. Licence and bike">
+            <input value={licenseNo} onChange={(e) => setLicenseNo(e.target.value)} maxLength={40} placeholder="Licence number" aria-label="Driving licence number" className={field} />
+            <FilePick label="Driving licence" file={licenseFile} onPick={setLicenseFile} />
+            <p className="text-sm font-semibold">Bike details</p>
+            <input value={bikeBrand} onChange={(e) => setBikeBrand(e.target.value)} maxLength={40} list="sr-bike-brands" autoComplete="off" placeholder="Brand" aria-label="Bike brand" className={field} />
             <datalist id="sr-bike-brands">
               {bikeBrandNames.map((name) => <option key={name} value={name} />)}
             </datalist>
-            <input value={bikeModel} onChange={(e) => setBikeModel(e.target.value)} maxLength={60} list="sr-bike-models" autoComplete="off" placeholder="Model (e.g. Fascino, Ray ZR, Ntorq)" aria-label="Bike model" className={field} />
+            <input value={bikeModel} onChange={(e) => setBikeModel(e.target.value)} maxLength={60} list="sr-bike-models" autoComplete="off" placeholder="Model" aria-label="Bike model" className={field} />
             <datalist id="sr-bike-models">
               {(bikeBrands[bikeBrand as BikeBrand] ?? []).map((name) => <option key={name} value={name} />)}
             </datalist>
-            <input value={bikePlate} onChange={(e) => setBikePlate(e.target.value)} maxLength={30} placeholder="Number plate (e.g. Dhaka Metro-HA 12-3456)" aria-label="Number plate" className={field} />
-            <input value={bikeChassis} onChange={(e) => setBikeChassis(normalizeChassis(e.target.value).slice(0, 25))} maxLength={25} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Chassis number (from registration paper)" aria-label="Chassis number" className={`${field} font-mono tracking-wider`} />
-            <FilePick label="Bike papers" hint="Registration + tax token (one photo or PDF)" file={bikePapers} onPick={setBikePapers} />
-            <p className="font-body-sm text-secondary">
-              You must carry a second clean helmet for your passenger on every ride.
-            </p>
+            <input value={bikePlate} onChange={(e) => setBikePlate(e.target.value)} maxLength={30} placeholder="Number plate" aria-label="Number plate" className={field} />
+            <input value={bikeChassis} onChange={(e) => setBikeChassis(normalizeChassis(e.target.value).slice(0, 25))} maxLength={25} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="Chassis number" aria-label="Chassis number" className={`${field} font-mono`} />
+            <FilePick label="Bike papers" file={bikePapers} onPick={setBikePapers} />
           </Section>
         )}
 
-        <label className="card-surface p-3 flex items-start gap-3 cursor-pointer">
-          <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} className="mt-1 h-5 w-5 accent-[#6c5ce7]" />
-          <span className="font-body-sm">
-            I confirm I am a woman and these documents are mine. I understand that a false application, or letting anyone else use my account,
-            means a permanent ban from SheRides and may be reported to the police.
-          </span>
+        <label className="card-surface flex cursor-pointer items-center gap-2 !rounded-xl p-2.5">
+          <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} className="h-5 w-5 accent-[#6c5ce7]" />
+          <span className="text-sm">I confirm I am a woman.</span>
         </label>
 
-        <div
-          ref={barRef}
-          className="go-apply-bar pointer-events-none fixed inset-x-0 z-40 px-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-4 lg:left-64 lg:right-0"
+        {error && (
+          <p id="go-apply-error" className="text-center font-body-sm text-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={busy || saved}
+          aria-busy={busy}
+          aria-describedby={error ? "go-apply-error" : undefined}
+          className="inline-flex h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#241b4a] via-[#6c5ce7] to-[#16708a] text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7044f5] disabled:opacity-70"
         >
-          <div className="pointer-events-auto mx-auto w-full max-w-2xl rounded-2xl border border-white/15 bg-[#ffffff]/95 px-3 py-3 shadow-[0_10px_40px_#7044f530] backdrop-blur-xl">
-            {error && (
-              <p id="go-apply-error" className="mb-2 text-center font-body-sm text-red-200" role="alert">
-                {error}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={busy || saved}
-              aria-busy={busy}
-              aria-describedby={error ? "go-apply-error" : undefined}
-              className="h-14 w-full rounded-full bg-gradient-to-r from-[#241b4a] via-[#6c5ce7] to-[#16708a] text-white font-label-lg inline-flex items-center justify-center gap-2 shadow-[0_0_24px_rgba(108,92,231,0.55)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_36px_rgba(22,112,138,0.75)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.99] disabled:pointer-events-none disabled:opacity-70 motion-reduce:transform-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-            >
-              <Icon name="verified_user" />
-              {saved ? "Application saved" : busy ? progress ?? "Submitting…" : "Confirm & Submit Application"}
-            </button>
-          </div>
-        </div>
+          <Icon name="verified_user" />
+          {saved ? "Application saved" : busy ? progress ?? "Submitting…" : "Confirm and submit"}
+        </button>
       </form>
     </div>
   );
