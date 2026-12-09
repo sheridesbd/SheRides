@@ -314,7 +314,7 @@ export function RiderJoin({ phone: givenPhone = "", onChangeNumber }: { phone?: 
               <span className="text-sm font-semibold text-[#7044f5]">NID card</span>
               <PickFile label="Front" file={nidFront} onPick={(file) => { setNidFront(file); setInvalid((s) => ({ ...s, nidFront: undefined })); }} />
               <FieldError id="partner-nid-front-error" text={invalid.nidFront} />
-              <PickFile label="Back" file={nidBack} onPick={setNidBack} optional />
+              <PickFile label="Back" file={nidBack} onPick={setNidBack} />
             </div>
           </Group>
           <Group title="জরুরি যোগাযোগ / Emergency contact">

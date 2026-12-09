@@ -127,7 +127,7 @@ function NidCard({
         <PhotoButtons file={front} onPick={onFront} label="NID card front" />
       </div>
       <div className="flex flex-col gap-1">
-        <span className="text-xs font-semibold text-secondary">Back <span className="font-normal text-tertiary">optional</span> {back ? <span className="font-normal">✓ {back.name}</span> : null}</span>
+        <span className="text-xs font-semibold text-secondary">Back {back ? <span className="font-normal">✓ {back.name}</span> : null}</span>
         <PhotoButtons file={back} onPick={onBack} label="NID card back" />
       </div>
     </div>
