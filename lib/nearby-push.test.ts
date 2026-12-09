@@ -121,7 +121,7 @@ test("closed-app push stays urgent for 12 hours and drops dead subscriptions", (
   }
   assert.match(sw, /showNotification/);
   assert.match(sw, /silent: false/);
-  assert.match(sw, /sherides-v3/);
+  assert.match(sw, /sherides-v4/);
 });
 
 test("service worker updates itself and does not cache api or auth", () => {
@@ -136,7 +136,8 @@ test("service worker updates itself and does not cache api or auth", () => {
   assert.match(sw, /notificationclick/);
   assert.match(sw, /নতুন রাইড রিকোয়েস্ট/);
   const register = readFileSync(new URL("../components/pwa/RegisterSW.tsx", import.meta.url), "utf8");
-  assert.match(register, /নতুন version এসেছে/);
+  assert.match(register, /নতুন update এসেছে/);
+  assert.match(register, /SKIP_WAITING/);
   const profile = readFileSync(new URL("../components/profile/ProfileView.tsx", import.meta.url), "utf8");
   assert.match(profile, /EnableNotifications/);
   const enable = readFileSync(new URL("../components/pwa/EnableNotifications.tsx", import.meta.url), "utf8");

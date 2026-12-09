@@ -1,98 +1,146 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { UPDATE_CHECK_MS, shouldOfferUpdate } from "@/lib/app-update";
 
 const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 
-/** True while someone is typing, so an automatic refresh never wipes a half-filled form. */
-function isTyping() {
-  const el = document.activeElement;
-  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable);
-}
-
+/**
+ * Installed phones keep the app. A newer deploy shows a small Update popup.
+ * The tap tells the waiting service worker to take over, then the page reloads.
+ */
 export function RegisterSW() {
-  const [toast, setToast] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const reloading = useRef(false);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("updatePreview") === "1") setOpen(true);
     if (!("serviceWorker" in navigator)) return;
     let cancelled = false;
     let registration: ServiceWorkerRegistration | undefined;
-    let reloading = false;
-    // The first install has no controller yet. Only a later deploy should refresh the open page.
-    const hadController = Boolean(navigator.serviceWorker.controller);
 
-    function reloadOnce() {
-      if (cancelled || reloading) return;
-      if (isTyping()) {
-        window.setTimeout(reloadOnce, 4000);
-        return;
+    function offer() {
+      if (!cancelled) setOpen(true);
+    }
+
+    function noteWorker(worker: ServiceWorker | null) {
+      if (!worker || !navigator.serviceWorker.controller) return;
+      if (worker.state === "installed") offer();
+      worker.addEventListener("statechange", () => {
+        if (worker.state === "installed" && navigator.serviceWorker.controller) offer();
+      });
+    }
+
+    async function check() {
+      try {
+        await registration?.update();
+      } catch {
+        /* offline */
       }
-      const key = "sr-sw-reload-at";
-      const last = Number(sessionStorage.getItem(key) || 0);
-      if (Date.now() - last < 15000) return;
-      sessionStorage.setItem(key, String(Date.now()));
-      reloading = true;
-      setToast(true);
-      window.setTimeout(() => window.location.reload(), 1200);
-    }
-
-    function onMessage(event: MessageEvent) {
-      if (!hadController) return;
-      if (event.data?.type === "sherides-updated") reloadOnce();
-    }
-
-    // A newer deploy exists: reload once, silently, as soon as the app is opened or brought back.
-    async function refreshIfOutdated() {
-      if (BUILD_ID === "dev" || document.visibilityState !== "visible") return;
+      if (cancelled) return;
+      const waiting = Boolean(registration?.waiting && navigator.serviceWorker.controller);
+      if (waiting) offer();
+      if (document.visibilityState !== "visible") return;
       try {
         const res = await fetch("/api/version", { cache: "no-store" });
-        if (!res.ok) return;
-        const { id } = (await res.json()) as { id?: string };
-        if (!id || id === "dev" || id === BUILD_ID || cancelled) return;
-        if (isTyping()) return;
-        const key = "sr-build-reload";
-        if (sessionStorage.getItem(key) === id) return;
-        sessionStorage.setItem(key, id);
-        void registration?.update().catch(() => undefined);
-        window.location.reload();
+        if (!res.ok || cancelled) return;
+        const body = (await res.json()) as { id?: unknown };
+        const remoteId = typeof body.id === "string" ? body.id : null;
+        if (shouldOfferUpdate({ buildId: BUILD_ID, remoteId, hasWaitingWorker: waiting })) offer();
       } catch {
-        // offline or storage blocked: keep the current version
+        /* offline: the waiting worker is still enough */
       }
+    }
+
+    function onControllerChange() {
+      if (reloading.current) window.location.reload();
+    }
+
+    async function setup() {
+      registration = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
+      if (cancelled) return;
+      // First install has no controller. Let that worker start without a popup.
+      if (!navigator.serviceWorker.controller) {
+        const fresh = registration.waiting || registration.installing;
+        fresh?.addEventListener("statechange", () => {
+          if (!navigator.serviceWorker.controller && registration?.waiting) {
+            registration.waiting.postMessage({ type: "SKIP_WAITING" });
+          }
+        });
+        if (registration.waiting) registration.waiting.postMessage({ type: "SKIP_WAITING" });
+      } else {
+        noteWorker(registration.waiting);
+        noteWorker(registration.installing);
+        registration.addEventListener("updatefound", () => noteWorker(registration?.installing ?? null));
+      }
+      void check();
     }
 
     function onVisible() {
       if (document.visibilityState !== "visible") return;
-      void registration?.update().catch(() => undefined);
-      void refreshIfOutdated();
+      void check();
     }
 
-    async function setup() {
-      if (cancelled) return;
-      registration = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
-      void refreshIfOutdated();
-    }
-
-    navigator.serviceWorker.addEventListener("message", onMessage);
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
     void setup().catch(() => undefined);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
-    const timer = window.setInterval(onVisible, 10 * 60 * 1000);
+    const timer = window.setInterval(onVisible, UPDATE_CHECK_MS);
     return () => {
       cancelled = true;
-      navigator.serviceWorker.removeEventListener("message", onMessage);
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
       window.clearInterval(timer);
     };
   }, []);
 
-  if (!toast) return null;
+  async function update() {
+    if (busy || reloading.current) return;
+    setBusy(true);
+    reloading.current = true;
+    if (!("serviceWorker" in navigator)) {
+      window.location.reload();
+      return;
+    }
+    try {
+      const registration = await navigator.serviceWorker.getRegistration("/");
+      await registration?.update();
+      const worker = registration?.waiting || registration?.installing;
+      if (worker) {
+        worker.postMessage({ type: "SKIP_WAITING" });
+        window.setTimeout(() => window.location.reload(), 1500);
+        return;
+      }
+    } catch {
+      /* fall through to a normal reload */
+    }
+    window.location.reload();
+  }
+
+  if (!open) return null;
+
   return (
-    <div
-      role="status"
-      className="fixed bottom-6 left-1/2 z-[3000] -translate-x-1/2 rounded-full bg-[#251b3a] px-4 py-2 text-sm font-semibold text-white shadow-lg"
-    >
-      নতুন version এসেছে
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1100] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <section
+        role="dialog"
+        aria-labelledby="app-update-title"
+        data-testid="app-update-prompt"
+        className="pointer-events-auto mx-auto flex w-full max-w-sm items-center gap-3 rounded-2xl bg-white p-3 shadow-2xl"
+      >
+        <p id="app-update-title" className="min-w-0 flex-1 text-sm font-bold leading-snug text-[#251b3a]">
+          নতুন update এসেছে
+        </p>
+        <button
+          type="button"
+          className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-[#7044f5] px-4 text-sm font-bold text-white disabled:opacity-60"
+          disabled={busy}
+          onClick={() => void update()}
+        >
+          {busy ? "হচ্ছে…" : "Update"}
+        </button>
+      </section>
     </div>
   );
 }
