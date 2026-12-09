@@ -36,7 +36,7 @@ function fileOf(form: FormData, key: string, allowed: Set<string>, label: string
 
 /**
  * Public sign-up, one step. No sign-in and no recovery screen.
- * - kind=passenger: name + mobile + selfie. She can book immediately. Staff still get an alert.
+ * - kind=passenger: name + mobile + NID card photo + selfie. She can book immediately. Staff still get an alert.
  * - kind=rider: the whole rider application at once. Waits in the admin applications list.
  * A mobile number that already belongs to someone signs that account in on this phone.
  * One number never becomes two accounts.
@@ -61,6 +61,9 @@ export async function POST(request: Request) {
 
   const selfie = fileOf(form, "selfie", IMAGE, "Selfie", true);
   if (selfie.error) return NextResponse.json({ error: selfie.error }, { status: 400 });
+  // Passenger: NID card photo once, on her first open (staff check she is a woman).
+  const passengerNid = rider ? { file: null } : fileOf(form, "nidFront", DOC, "NID card-এর ছবি", true);
+  if (passengerNid.error) return NextResponse.json({ error: passengerNid.error }, { status: 400 });
 
   const nid = text(form, "nid", 17).replace(/\D/g, "");
   const emergencyName = text(form, "emergencyName", 80);
@@ -145,7 +148,8 @@ export async function POST(request: Request) {
       if (error) throw new Error("save");
       await notifyStaffOfSignup(admin, { userId: uid, name, kind: "partner" }).catch(() => undefined);
     } else {
-      const { error } = await admin.auth.admin.updateUserById(uid, { user_metadata: { ...meta, selfie_path: selfiePath } });
+      const nidPath = await put("passenger-nid", passengerNid.file);
+      const { error } = await admin.auth.admin.updateUserById(uid, { user_metadata: { ...meta, selfie_path: selfiePath, nid_front_path: nidPath } });
       if (error) throw new Error("save");
       await notifyStaffOfSignup(admin, { userId: uid, name, kind: "passenger" }).catch(() => undefined);
     }

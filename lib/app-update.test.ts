@@ -15,8 +15,7 @@ test("a waiting worker offers Update, and a different live build does too", () =
 test("the installed app asks for an update every few minutes and on a tap", () => {
   assert.ok(UPDATE_CHECK_MS >= 60_000 && UPDATE_CHECK_MS <= 5 * 60_000);
   const ui = readFileSync(new URL("../components/pwa/RegisterSW.tsx", import.meta.url), "utf8");
-  assert.match(ui, /নতুন update এসেছে/);
-  assert.match(ui, /"Update"/);
+  assert.match(ui, /SheRides Update/);
   assert.match(ui, /SKIP_WAITING/);
   assert.match(ui, /controllerchange/);
   assert.match(ui, /visibilitychange/);

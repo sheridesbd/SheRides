@@ -577,9 +577,14 @@ function RiderDetail({ app, rides, onBack, canResetPassword }: { app: AdminGoApp
 /** One passenger: selfie, phone, join date and her rides. */
 function PassengerDetail({ passenger, rides, onBack, canResetPassword }: { passenger: AdminPassenger; rides: AdminGoRide[]; onBack: () => void; canResetPassword: boolean }) {
   const [selfie, setSelfie] = useState<string | null | undefined>(undefined);
+  const [nidPhoto, setNidPhoto] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    void passengerSelfie(passenger.id).then((r) => live && setSelfie(r.url));
+    void passengerSelfie(passenger.id).then((r) => {
+      if (!live) return;
+      setSelfie(r.url);
+      setNidPhoto(r.nid ?? null);
+    });
     return () => {
       live = false;
     };
@@ -598,6 +603,11 @@ function PassengerDetail({ passenger, rides, onBack, canResetPassword }: { passe
             <Photo doc={selfie ? { label: "Selfie", url: selfie } : undefined} label="Selfie" />
           )}
         </div>
+        {nidPhoto && (
+          <div className="w-24 shrink-0">
+            <Photo doc={{ label: "NID", url: nidPhoto }} label="NID" />
+          </div>
+        )}
         <div>
           <h2 className="text-xl font-bold">{passenger.full_name}</h2>
           <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${CHIP.approved}`}>Approved passenger</span>

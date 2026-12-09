@@ -121,26 +121,27 @@ export function RegisterSW() {
 
   if (!open) return null;
 
+  // One premium tap target: "SheRides Update". Nothing else on it.
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1100] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <section
-        role="dialog"
-        aria-labelledby="app-update-title"
+    <div role="dialog" aria-modal="true" aria-labelledby="app-update-title" className="fixed inset-0 z-[1100] flex items-end justify-center bg-[#140b2b]/45 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur-[3px] sm:items-center">
+      <button
+        type="button"
         data-testid="app-update-prompt"
-        className="pointer-events-auto mx-auto flex w-full max-w-sm items-center gap-3 rounded-2xl bg-white p-3 shadow-2xl"
+        disabled={busy}
+        onClick={() => void update()}
+        className="sr-update-card relative flex w-full max-w-xs items-center gap-3 overflow-hidden rounded-[28px] bg-gradient-to-br from-[#7044f5] via-[#8b5cf6] to-[#2dd4bf] p-[3px] text-left shadow-[0_18px_50px_-12px_rgba(112,68,245,0.65)] transition-transform active:scale-[0.97] disabled:opacity-80"
       >
-        <p id="app-update-title" className="min-w-0 flex-1 text-sm font-bold leading-snug text-[#251b3a]">
-          নতুন update এসেছে
-        </p>
-        <button
-          type="button"
-          className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-[#7044f5] px-4 text-sm font-bold text-white disabled:opacity-60"
-          disabled={busy}
-          onClick={() => void update()}
-        >
-          {busy ? "হচ্ছে…" : "Update"}
-        </button>
-      </section>
+        <span className="flex w-full items-center gap-3 rounded-[25px] bg-[#1b1233]/90 px-4 py-4">
+          <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#a78bfa] to-[#2dd4bf]">
+            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" className={busy ? "animate-spin" : ""}>
+              <path fill="#fff" d="M12 4a8 8 0 0 1 7.75 6h-2.1A6 6 0 0 0 7.76 7.76L10 10H4V4l2.35 2.35A7.97 7.97 0 0 1 12 4Zm-7.75 10h2.1a6 6 0 0 0 9.89 2.24L14 14h6v6l-2.35-2.35A8 8 0 0 1 4.25 14Z" />
+            </svg>
+          </span>
+          <span id="app-update-title" className="flex-1 text-lg font-extrabold tracking-tight text-white">
+            {busy ? "Updating…" : "SheRides Update"}
+          </span>
+        </span>
+      </button>
     </div>
   );
 }
