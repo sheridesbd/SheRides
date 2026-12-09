@@ -67,7 +67,7 @@ export async function sendNearbyRidePush(admin: SupabaseClient, ride: RideRow, p
         await sendNotification(
           { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
           payload,
-          { TTL: 60 * 30, urgency: "high" },
+          { TTL: 12 * 60 * 60, urgency: "high" },
         );
         return true;
       } catch (error) {

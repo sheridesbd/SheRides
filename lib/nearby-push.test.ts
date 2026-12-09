@@ -110,6 +110,20 @@ test("migration filters approved riders with haversine, 8 km and 30 minutes, and
   assert.doesNotMatch(sql, /grant .+ to anon/i);
 });
 
+test("closed-app push stays urgent for 12 hours and drops dead subscriptions", () => {
+  const send = readFileSync(new URL("../lib/server/nearby-push.ts", import.meta.url), "utf8");
+  const staff = readFileSync(new URL("../lib/server/admin-push.ts", import.meta.url), "utf8");
+  const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  for (const source of [send, staff]) {
+    assert.match(source, /TTL: 12 \* 60 \* 60/);
+    assert.match(source, /urgency: "high"/);
+    assert.match(source, /status === 410/);
+  }
+  assert.match(sw, /showNotification/);
+  assert.match(sw, /silent: false/);
+  assert.match(sw, /sherides-v3/);
+});
+
 test("service worker updates itself and does not cache api or auth", () => {
   const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   assert.match(sw, /skipWaiting/);

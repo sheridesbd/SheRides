@@ -1,7 +1,7 @@
 // SheRides service worker.
 // Takes over immediately on a new deploy, serves HTML from the network first,
 // and shows nearby ride Web Push notifications.
-const CACHE = "sherides-v2";
+const CACHE = "sherides-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -103,6 +103,7 @@ self.addEventListener("push", (event) => {
       badge: "/brand/logo-v2/icon-192.png",
       tag: payload.tag || "ride-request",
       renotify: true,
+      silent: false,
       data: { url: payload.url || "/?flow=partner" },
     }),
   );
