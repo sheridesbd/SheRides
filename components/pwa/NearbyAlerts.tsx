@@ -4,28 +4,39 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import {
   canUseWebPush,
-  enableNearbyAlerts,
+  enableNearbyAlertsFromTap,
   iosNeedsHomeScreen,
-  loadPublicKey,
   notificationPermission,
+  preloadPublicKey,
   saveLocation,
   saveSubscription,
 } from "@/lib/nearby-enable";
 
 const ASKED = "sherides-alert-asked";
+const ASKED_AT = "sherides-alert-asked-at";
+const HOME_CARD_AT = "sherides-ios-home-card-at";
 const SAVE_EVERY_MS = 45_000;
+/** "এখন নয়" hides the prompt for a few days, then it is offered again. */
+export const REOFFER_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 
-function alreadyAsked() {
+function askedRecently(key = ASKED_AT) {
   try {
-    return localStorage.getItem(ASKED) === "1";
+    const at = Number(localStorage.getItem(key) ?? "0");
+    return Number.isFinite(at) && at > 0 && Date.now() - at < REOFFER_AFTER_MS;
   } catch {
     return false;
   }
 }
 
-function rememberAsked() {
+function alreadyAsked() {
+  // The old one-time flag ("1") no longer blocks for ever; only a recent timestamp does.
+  return askedRecently(ASKED_AT);
+}
+
+function rememberAsked(key = ASKED_AT) {
   try {
-    localStorage.setItem(ASKED, "1");
+    localStorage.setItem(key, String(Date.now()));
+    if (key === ASKED_AT) localStorage.setItem(ASKED, "1");
   } catch {
     /* private mode */
   }
@@ -48,6 +59,7 @@ export function NearbyAlerts() {
   const [hint, setHint] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [homeCard, setHomeCard] = useState(false);
   const watchId = useRef(0);
   const lastSave = useRef(0);
 
@@ -81,6 +93,15 @@ export function NearbyAlerts() {
     return () => window.removeEventListener("sherides-location-watch", onWatch);
   }, [startWatch]);
 
+  // iPhone in a Safari tab cannot get Web Push. Show a full-screen Add to Home Screen card (every few days).
+  useEffect(() => {
+    if (loading) return;
+    const path = window.location.pathname;
+    if (path.startsWith("/admin") || path.startsWith("/download") || path.startsWith("/track")) return;
+    const forced = new URLSearchParams(window.location.search).get("homeCardPreview") === "1";
+    if (forced || (iosNeedsHomeScreen() && !askedRecently(HOME_CARD_AT))) setHomeCard(true);
+  }, [loading]);
+
   useEffect(() => {
     if (loading) return;
     const preview =
@@ -100,7 +121,7 @@ export function NearbyAlerts() {
     void (async () => {
       try {
         const ios = iosNeedsHomeScreen();
-        const key = await loadPublicKey();
+        const key = await preloadPublicKey();
         if (cancelled) return;
         const geo = await permissionState("geolocation");
         const notes = notificationPermission();
@@ -129,15 +150,22 @@ export function NearbyAlerts() {
     setOpen(false);
   }
 
+  function closeHomeCard() {
+    rememberAsked(HOME_CARD_AT);
+    setHomeCard(false);
+  }
+
   async function allow() {
     if (!userId) {
       dismiss();
       return;
     }
+    // Ask first, inside the tap (iPhone keeps the gesture only before any await).
+    const pending = enableNearbyAlertsFromTap(userId);
     setBusy(true);
     setMessage(null);
     rememberAsked();
-    const result = await enableNearbyAlerts(userId);
+    const result = await pending;
     if (result.ok) {
       lastSave.current = 0;
       startWatch();
@@ -146,6 +174,39 @@ export function NearbyAlerts() {
       setMessage(result.message);
     }
     setBusy(false);
+  }
+
+  if (homeCard) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ios-home-title"
+        data-testid="ios-home-card"
+        lang="bn"
+        className="fixed inset-0 z-[1080] flex flex-col bg-[#F4EBFE] px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-[#2f2347]"
+      >
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto">
+          <h2 id="ios-home-title" className="text-2xl font-extrabold leading-tight">iPhone-এ রাইডের Notification পেতে</h2>
+          <p className="text-base leading-snug">
+            Safari-তে খোলা থাকলে iPhone notification দেয় না। SheRides একবার Home Screen-এ যোগ করুন, তারপর হোমের আইকন থেকে খুলুন (iOS 16.4 বা নতুন)।
+          </p>
+          <ol className="flex flex-col gap-3 text-base">
+            <li className="rounded-2xl bg-white p-4 shadow-sm"><b>১.</b> নিচে মাঝখানের <b>Share</b> বাটন চাপুন</li>
+            <li className="rounded-2xl bg-white p-4 shadow-sm"><b>২.</b> নিচে স্ক্রল করে <b>Add to Home Screen</b> চাপুন</li>
+            <li className="rounded-2xl bg-white p-4 shadow-sm"><b>৩.</b> উপরে ডানদিকে <b>Add</b> চাপুন, তারপর হোমের SheRides আইকন থেকে খুলুন</li>
+          </ol>
+        </div>
+        <div className="sticky bottom-0 flex flex-col gap-2 bg-[#F4EBFE] pt-3">
+          <button type="button" className="btn btn-primary h-12 w-full text-base" onClick={closeHomeCard}>
+            বুঝেছি / Got it
+          </button>
+          <button type="button" className="h-11 w-full text-sm font-semibold text-[#7044f5]" onClick={closeHomeCard}>
+            এখন নয়
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (!open) return null;

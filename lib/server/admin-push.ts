@@ -1,6 +1,7 @@
 import { sendNotification, setVapidDetails } from "web-push";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readVapidConfig } from "@/lib/nearby-push";
+import { gatePushTargets, logPushCounts } from "@/lib/push-gate";
 
 type Sub = { endpoint: string; p256dh: string; auth: string };
 
@@ -35,9 +36,13 @@ export async function notifyStaffOfSignup(
 
   const { data: subs } = await admin
     .from("push_subscriptions")
-    .select("endpoint, p256dh, auth")
+    .select("user_id, endpoint, p256dh, auth")
     .in("user_id", ids);
-  const rows = (subs ?? []) as Sub[];
+  // Preview gate: outside production only PUSH_TEST_ALLOWLIST gets a push (empty = dry-run).
+  const gate = gatePushTargets(((subs ?? []) as (Sub & { user_id: string })[]));
+  const rows: Sub[] = gate.allowed;
+  if (gate.mode !== "live") logPushCounts("staff-signup-push", { mode: gate.mode, targets: (subs ?? []).length, allowed: rows.length });
+  if (gate.mode === "dry-run") return { stored, pushed: 0, results: [] };
   const payload = JSON.stringify({
     title: "SheRides",
     body,

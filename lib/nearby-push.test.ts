@@ -121,7 +121,7 @@ test("closed-app push stays urgent for 12 hours and drops dead subscriptions", (
   }
   assert.match(sw, /showNotification/);
   assert.match(sw, /silent: false/);
-  assert.match(sw, /sherides-v4/);
+  assert.match(sw, /sherides-v5/);
 });
 
 test("service worker updates itself and does not cache api or auth", () => {

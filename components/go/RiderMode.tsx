@@ -126,6 +126,8 @@ export function RiderMode() {
     const next = !online;
     setOnline(next);
     await sendBeat(next);
+    // Ride catch-up: show nearby requests that are already waiting.
+    if (next) window.dispatchEvent(new Event("sherides-rider-online"));
   }
 
   async function accept(ride: GoRide) {
