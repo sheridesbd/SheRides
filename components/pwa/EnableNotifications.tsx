@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { enableNearbyAlerts, iosNeedsHomeScreen, notificationPermission } from "@/lib/nearby-enable";
+import { enableNearbyAlertsFromTap, iosNeedsHomeScreen, notificationPermission, preloadPublicKey } from "@/lib/nearby-enable";
 
 /** A visible Profile control. The login sheet can be dismissed, and iPhone needs Home Screen first. */
 export function EnableNotifications() {
@@ -15,13 +15,16 @@ export function EnableNotifications() {
   useEffect(() => {
     setGranted(notificationPermission() === "granted");
     setIosHint(iosNeedsHomeScreen());
+    void preloadPublicKey();
   }, []);
 
   async function enable() {
     if (!user?.id || busy) return;
+    // Permission is asked inside the tap, before anything else.
+    const pending = enableNearbyAlertsFromTap(user.id);
     setBusy(true);
     setMessage(null);
-    const result = await enableNearbyAlerts(user.id);
+    const result = await pending;
     setGranted(result.granted);
     setIosHint(result.iosHint);
     setMessage(result.message);

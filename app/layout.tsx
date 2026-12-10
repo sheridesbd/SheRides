@@ -3,6 +3,7 @@ import { Hind_Siliguri, Inter } from "next/font/google";
 import { ICON_NAMES } from "@/lib/icon-names";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { NearbyAlerts } from "@/components/pwa/NearbyAlerts";
+import { RideCatchUp } from "@/components/pwa/RideCatchUp";
 import { RegisterSW } from "@/components/pwa/RegisterSW";
 import { brandAssetPath } from "@/lib/brand-assets";
 import "./globals.css";
@@ -95,6 +96,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppProviders>
           {children}
           <NearbyAlerts />
+          <RideCatchUp />
         </AppProviders>
         <RegisterSW />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: "{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://sherides.online/#organization\",\"name\":\"SheRides\",\"url\":\"https://sherides.online/\",\"description\":\"Women-only ride sharing in Bangladesh.\",\"parentOrganization\":{\"@type\":\"Organization\",\"@id\":\"https://www.brandlinkerbd.com/#organization\",\"name\":\"BrandLinker\",\"url\":\"https://www.brandlinkerbd.com/\",\"founder\":{\"@type\":\"Person\",\"name\":\"RS Lina\",\"url\":\"https://rslina.com/\"}}}" }} />

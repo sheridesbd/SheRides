@@ -11,7 +11,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-"test": "npx --yes tsx --test lib/birthday.test.ts lib/geolocation.test.ts lib/notifications.test.ts lib/notification-sound.test.ts lib/camera-capture.test.ts lib/go-application.test.ts lib/go-fare.test.ts lib/ride-extras.test.ts lib/inbox-filter.test.ts lib/approval.test.ts lib/brand-contrast.test.ts lib/places.test.ts lib/otp-store.test.ts lib/server/rate-limit.test.ts lib/admin/permissions.test.ts lib/phone.test.ts lib/session-cookie.test.ts lib/place-search.test.ts lib/nearby-push.test.ts lib/completed-ride.test.ts lib/app-update.test.ts",
+"test": "npx --yes tsx --test lib/birthday.test.ts lib/geolocation.test.ts lib/notifications.test.ts lib/notification-sound.test.ts lib/camera-capture.test.ts lib/go-application.test.ts lib/go-fare.test.ts lib/ride-extras.test.ts lib/inbox-filter.test.ts lib/approval.test.ts lib/brand-contrast.test.ts lib/places.test.ts lib/otp-store.test.ts lib/server/rate-limit.test.ts lib/admin/permissions.test.ts lib/phone.test.ts lib/session-cookie.test.ts lib/place-search.test.ts lib/nearby-push.test.ts lib/completed-ride.test.ts lib/app-update.test.ts lib/push-gate.test.ts lib/ride-catchup.test.ts",
     "audit:prod": "npm audit --omit=dev",
     "check": "npm run lint && npm run typecheck && npm run build && npm run audit:prod"
   },

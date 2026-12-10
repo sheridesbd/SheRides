@@ -117,3 +117,71 @@ export async function enableNearbyAlerts(userId: string): Promise<EnableResult> 
     return { ok: false, iosHint, granted: false, message: "অনুমতি নেওয়া যায়নি। একটু পরে আবার চেষ্টা করুন।" };
   }
 }
+
+// ---------------------------------------------------------------------------
+// Gesture-safe flow (v2). The key is loaded before the tap, and the tap asks
+// Notification permission first, before any await, so iPhone Safari keeps the gesture.
+// The older enableNearbyAlerts above stays for callers that still use it.
+// ---------------------------------------------------------------------------
+
+let preloadedKey: Promise<string | null> | null = null;
+
+/** Call on mount so the key is ready when she taps. */
+export function preloadPublicKey() {
+  if (!preloadedKey) {
+    preloadedKey = loadPublicKey().then((key) => {
+      if (!key) preloadedKey = null;
+      return key;
+    });
+  }
+  return preloadedKey;
+}
+
+export function isIos() {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  const touchMac = navigator.maxTouchPoints > 1 && /Macintosh|Mac OS X/i.test(ua);
+  return /iPhone|iPad|iPod/i.test(ua) || touchMac;
+}
+
+/** Must be called directly from the click handler. */
+export function enableNearbyAlertsFromTap(userId: string): Promise<EnableResult> {
+  const iosHint = iosNeedsHomeScreen();
+  // First thing inside the tap: the permission prompt.
+  const asked: Promise<NotificationPermission | "unsupported"> = canUseWebPush()
+    ? Notification.requestPermission()
+    : Promise.resolve(notificationPermission());
+  return (async () => {
+    try {
+      const permission = await asked;
+      if (permission === "denied") {
+        return {
+          ok: false,
+          iosHint,
+          granted: false,
+          message: "ফোনের সেটিংসে Notification অনুমতি দিন। iPhone হলে আগে Home Screen-এ যোগ করুন।",
+        };
+      }
+      if (permission === "granted") {
+        const key = await preloadPublicKey();
+        if (key) await saveSubscription(userId, key);
+      }
+      if (navigator.geolocation) {
+        await new Promise<void>((resolve) => {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              void saveLocation(userId, pos.coords.latitude, pos.coords.longitude);
+              window.dispatchEvent(new Event("sherides-location-watch"));
+              resolve();
+            },
+            () => resolve(),
+            { enableHighAccuracy: false, maximumAge: 60_000, timeout: 8_000 },
+          );
+        });
+      }
+      return { ok: true, iosHint, granted: notificationPermission() === "granted", message: null };
+    } catch {
+      return { ok: false, iosHint, granted: false, message: "অনুমতি নেওয়া যায়নি। একটু পরে আবার চেষ্টা করুন।" };
+    }
+  })();
+}
