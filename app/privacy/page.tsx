@@ -4,7 +4,6 @@ import {
   InfoList,
   InfoSection,
   PublicInfoPage,
-  SHERIDES_CONTACT_EMAIL,
   infoLinkClass,
 } from "@/components/public-app/PublicInfoPage";
 
@@ -187,22 +186,18 @@ export default function PrivacyPage() {
             "Refuse location permission in the browser or device settings.",
             "Block or delete cookies in the browser. Blocking the sign-in cookie will sign you out.",
             "Turn off personalized ads in Google's ad settings, linked above.",
-            `Email ${SHERIDES_CONTACT_EMAIL} to ask for a copy of your information, a correction, or deletion of your account.`,
+            "Use the in-app contact page to ask for a copy of your information, a correction, or deletion of your account.",
           ]}
         />
       </InfoSection>
 
       <InfoSection title="Contact">
         <p>
-          Privacy questions go to{" "}
-          <a className={infoLinkClass} href={`mailto:${SHERIDES_CONTACT_EMAIL}`}>
-            {SHERIDES_CONTACT_EMAIL}
-          </a>
-          . See the{" "}
+          Privacy questions go to the in-app{" "}
           <Link className={infoLinkClass} href="/contact">
             contact page
-          </Link>{" "}
-          for the same address.
+          </Link>
+          .
         </p>
       </InfoSection>
     </PublicInfoPage>
