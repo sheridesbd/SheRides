@@ -223,7 +223,7 @@ export function RideCatchUp() {
     >
       <div className="mt-auto flex max-h-full flex-col rounded-t-[28px] bg-white px-5 pt-5 pb-[max(1rem,env(safe-area-inset-bottom))] text-[#2f2347] shadow-2xl">
         <div className="flex flex-col gap-2 overflow-y-auto">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#7044f5]">আপনার কাছে রাইড অপেক্ষা করছে</p>
+          <p className="text-sm font-bold text-[#7044f5]">আপনার কাছে রাইড অপেক্ষা করছে</p>
           <h2 id="ride-catchup-title" className="text-2xl font-extrabold leading-tight">{title}</h2>
           <p className="text-base leading-snug">{body}</p>
           {queue.length > 1 ? <p className="text-sm text-[#5e5276]">আরও {queue.length - 1}টি রিকোয়েস্ট আছে</p> : null}
@@ -236,7 +236,7 @@ export function RideCatchUp() {
           <div className="flex gap-2">
             <button
               type="button"
-              className="btn btn-secondary h-11 flex-1"
+              className="h-11 flex-1 rounded-full border-2 border-[#c9b6ff] bg-white text-base font-bold text-[#5b34d6]"
               onClick={() => {
                 const id = ride.id;
                 next();
@@ -245,7 +245,7 @@ export function RideCatchUp() {
             >
               দেখুন
             </button>
-            <button type="button" className="btn btn-secondary h-11 flex-1" onClick={next}>
+            <button type="button" className="h-11 flex-1 rounded-full border-2 border-[#c9b6ff] bg-white text-base font-bold text-[#5b34d6]" onClick={next}>
               পরে
             </button>
           </div>
